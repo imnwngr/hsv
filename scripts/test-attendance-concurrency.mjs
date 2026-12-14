@@ -1,7 +1,9 @@
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { createServer } from "node:net";
 import assert from "node:assert/strict";
+import { attendanceV2Races } from "./test-attendance-v2-concurrency.mjs";
 import { hsvBaseline, adminId, guestId } from "../tests/helpers/hsvDatabase.ts";
 
 // Never reads connection strings or credentials. A new synthetic cluster is loopback-only.
@@ -21,6 +23,16 @@ const run = (name, args) =>
     timeout: 30000,
     ...(name === "pg_ctl" ? { stdio: "ignore" } : {}),
   });
+// Windows/Hyper-V can reserve entire ranges, including the former fixed port.
+// Let the OS find an available loopback port; never fall back to an existing DB.
+const port = await new Promise((resolve, reject) => {
+  const probe = createServer();
+  probe.once("error", reject);
+  probe.listen(0, "127.0.0.1", () => {
+    const selected = probe.address().port;
+    probe.close((err) => (err ? reject(err) : resolve(String(selected))));
+  });
+});
 const args = [
   "-X",
   "-A",
@@ -30,7 +42,7 @@ const args = [
   "-h",
   "127.0.0.1",
   "-p",
-  "55449",
+  port,
   "-U",
   "postgres",
   "-d",
@@ -111,7 +123,7 @@ try {
     "-l",
     path.join(out, "postgres.log"),
     "-o",
-    "-h 127.0.0.1 -p 55449 -F",
+    `-h 127.0.0.1 -p ${port} -F`,
     "-w",
     "start",
   ]);
@@ -135,7 +147,9 @@ try {
     ),
   );
   query(readFileSync("supabase/releases/hsv4/01-attendance.sql", "utf8"));
-  query(readFileSync("supabase/releases/hsv4/02-attendance-duration.sql", "utf8"));
+  query(
+    readFileSync("supabase/releases/hsv4/02-attendance-duration.sql", "utf8"),
+  );
   query(readFileSync("supabase/releases/hsv4/03-duplicate-event.sql", "utf8"));
   query(
     `insert into guests(id,name,kind,primary_alias) values('${group}','Nhóm kiểm thử','group','nhom-test')`,
@@ -244,7 +258,18 @@ try {
     ),
     "6",
   );
+  const attendanceV2 = await attendanceV2Races({
+    query,
+    worker,
+    race,
+    literal,
+    resultOf,
+    adminId,
+    group,
+    legacyEventId: event.id,
+  });
   const report = {
+    attendanceV2,
     engine: "PostgreSQL 18, new synthetic loopback cluster",
     independentSessions: true,
     duplicateStudent: "PASS",

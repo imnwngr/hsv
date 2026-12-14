@@ -33,6 +33,7 @@ async function fixture(page: Page, actor: Role = "admin", staffReady = true) {
     },
   ];
   const control = {
+    rows,
     actor,
     fail: "",
     calls: [] as Record<string, unknown>[],
@@ -317,6 +318,66 @@ test("account roles: Staff change submits only after confirmation and stays lock
   ).toHaveText("Staff");
 });
 
+test("account roles: stale confirmation cannot overwrite a role changed elsewhere", async ({
+  page,
+}) => {
+  const c = await fixture(page);
+  await review(page, "editor@fixture.invalid", "Admin");
+  c.rows.find((r) => r.user_id === "editor")!.role = "staff";
+  c.fail = "role_changed";
+  const panel = page.getByRole("dialog");
+  await panel.getByRole("button", { name: "Xác nhận" }).click();
+  await expect(panel.getByRole("alert")).toContainText("Quyền đã thay đổi");
+  await expect(panel.getByRole("button", { name: "Xác nhận" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(
+    panel.getByRole("button", { name: "Thu hồi quyền" }),
+  ).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(
+    row(page, "editor@fixture.invalid").locator(".role-badge"),
+  ).toHaveText("Staff");
+  expect(c.calls).toHaveLength(1);
+});
+
+test("account roles: short sheet scrolls without covering actions or losing the account", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 420 });
+  const c = await fixture(page);
+  const longEmail = "dai-dien-sinh-vien.".repeat(3) + "01@fixture.invalid";
+  c.rows[2].email = longEmail;
+  await page.reload();
+  const entry = row(page, longEmail);
+  await entry.click();
+  const panel = page.getByRole("dialog");
+  await expect(panel).toHaveCSS("animation-name", "none");
+  await expect(panel).toHaveCSS("position", "fixed");
+  await expect(panel).toHaveAccessibleDescription(longEmail);
+  const body = panel.locator(".role-drawer-body");
+  expect(
+    await body.evaluate(
+      (el) =>
+        el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth,
+    ),
+  ).toBe(true);
+  const revoke = panel.getByRole("button", { name: "Thu hồi quyền" });
+  await revoke.scrollIntoViewIfNeeded();
+  await expect(revoke).toBeInViewport({ ratio: 0.99 });
+  await expect(panel.getByRole("button", { name: "Lưu" })).toBeInViewport({
+    ratio: 0.99,
+  });
+  await revoke.click();
+  await expect(panel).toHaveAccessibleName("Thu hồi quyền Editor?");
+  await expect(panel.getByRole("button", { name: "Xác nhận" })).toBeInViewport({
+    ratio: 0.99,
+  });
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(entry).toBeFocused();
+  expect(c.calls).toHaveLength(0);
+});
+
 test("account roles controls and add dialog fit mobile through desktop", async ({
   page,
 }, info) => {
@@ -324,10 +385,13 @@ test("account roles controls and add dialog fit mobile through desktop", async (
   await fixture(page);
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 850 });
+    await page.mouse.move(1, 1);
+    await page.getByRole("heading", { name: "Quản lý vai trò" }).click();
     await page.evaluate(() => window.scrollTo(0, 0));
     await shot(page, `directory-${width}`);
     await row(page, "editor@fixture.invalid").click();
     const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
     const bounds = await dialog.boundingBox();
     expect(bounds).not.toBeNull();
     expect(Math.abs(bounds!.x + bounds!.width - width)).toBeLessThan(1);

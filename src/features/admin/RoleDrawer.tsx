@@ -119,6 +119,11 @@ export function RoleDrawer({
         ?.focus();
   }, [step]);
 
+  useEffect(() => {
+    if (failure)
+      dialog.current?.querySelector<HTMLElement>('[role="alert"]')?.focus();
+  }, [failure]);
+
   function dismiss() {
     if (busy) return;
     if (!confirming) return onClose();
@@ -145,7 +150,7 @@ export function RoleDrawer({
       }}
     >
       <header>
-        <h2 id="role-drawer-title">
+        <h2 id="role-drawer-title" aria-live="polite">
           {revoking
             ? `Thu hồi quyền ${roleLabels[account.role]}?`
             : confirming
@@ -162,10 +167,14 @@ export function RoleDrawer({
           <X size={20} aria-hidden="true" />
         </button>
       </header>
-      <div className="role-drawer-body" key={step}>
+      <div
+        className="role-drawer-body"
+        key={step}
+        tabIndex={locked && !busy ? 0 : undefined}
+      >
         <strong id="role-drawer-email">{account.email}</strong>
         {stale && !busy ? (
-          <p role="alert">
+          <p role="alert" tabIndex={-1}>
             Quyền đã thay đổi. Đóng và mở lại tài khoản để kiểm tra.
           </p>
         ) : !admin ? (
@@ -187,8 +196,8 @@ export function RoleDrawer({
                     ? "Tài khoản chỉ được quét QR và xác nhận tại mọi sự kiện bật Staff Verified, không còn quyền quản trị nội dung hay tài khoản."
                     : "Tài khoản được chỉnh sửa nội dung và quản lý kết quả, không được quét tại cổng hay quản lý tài khoản."}
             </p>
-            {failure && (
-              <p className="role-feedback error" role="alert">
+            {failure && !stale && (
+              <p className="role-feedback error" role="alert" tabIndex={-1}>
                 {failure}
               </p>
             )}
@@ -205,7 +214,9 @@ export function RoleDrawer({
                     <span>
                       <strong>
                         {roleLabels[role]}
-                        {role === account.role && <small>Hiện tại</small>}
+                        {role === account.role && (
+                          <small id="role-current">Hiện tại</small>
+                        )}
                       </strong>
                       <span id={`role-info-${role}`}>
                         {roles[role].description}
@@ -215,7 +226,11 @@ export function RoleDrawer({
                       type="radio"
                       name="account-role"
                       aria-label={roleLabels[role]}
-                      aria-describedby={`role-info-${role}`}
+                      aria-describedby={
+                        role === account.role
+                          ? `role-current role-info-${role}`
+                          : `role-info-${role}`
+                      }
                       value={role}
                       disabled={locked || (role === "staff" && !staffReady)}
                       checked={choice === role}

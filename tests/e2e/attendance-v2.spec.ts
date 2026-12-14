@@ -309,7 +309,7 @@ for (const [mode, methods] of Object.entries(modes)) {
     // Exercise a change, not only initial form hydration.
     if (methods.staff_verified) {
       const minute = page.getByLabel("Phút mở cổng", { exact: true });
-      await minute.selectOption("25");
+      await minute.fill("25");
       await minute.blur();
     } else {
       await staff.check();
@@ -395,6 +395,60 @@ for (const [mode, methods] of Object.entries(modes)) {
     );
   });
 }
+
+test("gate fields keep independent Vietnam dates, reject partial times and save seconds across midnight", async ({
+  page,
+}) => {
+  const { writes } = await setup(page, "editor", modes.staff);
+  await page.goto(configUrl);
+  const gateField = (name: string) => page.getByLabel(name, { exact: true });
+  const startDay = gateField("Ngày mở cổng");
+  const endDay = gateField("Ngày đóng cổng");
+  const hour = gateField("Giờ mở cổng");
+  const minute = gateField("Phút mở cổng");
+  const second = gateField("Giây mở cổng");
+  await expect(hour).toHaveValue("07");
+  await expect(minute).toHaveValue("30");
+  await expect(second).toHaveValue("00");
+  await expect(page.locator(".gate-window select")).toHaveCount(0);
+
+  await startDay.fill("2099-10-19");
+  await hour.fill("24");
+  await expect(hour).toHaveValue("24");
+  await expect(hour).toHaveAttribute("aria-invalid", "true");
+  await button(page, "Lưu sự kiện").click();
+  await expect(page.getByText(/Nhập đủ giờ 00–23/)).toBeVisible();
+  expect(writes).toHaveLength(0);
+  await hour.focus();
+  await hour.pressSequentially("23");
+  await expect(minute).toBeFocused();
+  await minute.fill("45");
+  await expect(second).toBeFocused();
+  await second.fill("19");
+  await expect(startDay).toHaveValue("2099-10-19");
+  await expect(endDay).toHaveValue("2099-10-20");
+  await endDay.clear();
+  await gateField("Giờ đóng cổng").fill("00");
+  await gateField("Phút đóng cổng").fill("15");
+  await gateField("Giây đóng cổng").fill("06");
+  await expect(endDay).toHaveValue("");
+  await endDay.fill("2099-10-20");
+  await button(page, "Lưu sự kiện").click();
+  await expect(page.getByText("Đã lưu sự kiện", { exact: true })).toBeVisible();
+  const saves = writes.filter((write) => write.path.endsWith("/save_event"));
+  expect(saves).toHaveLength(1);
+  expect(saves[0].body).toMatchObject({
+    p_event: {
+      attendance_config: {
+        methods: modes.staff,
+        staff_verification: {
+          starts_at: "2099-10-19T16:45:19.000Z",
+          ends_at: "2099-10-19T17:15:06.000Z",
+        },
+      },
+    },
+  });
+});
 
 test("C09: locked combined criteria pause and reopen as one unit", async ({
   page,

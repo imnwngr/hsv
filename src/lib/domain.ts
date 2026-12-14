@@ -154,12 +154,17 @@ export const eventYear = (date: string) =>
     timeZone: "Asia/Ho_Chi_Minh",
     year: "numeric",
   }).format(new Date(date));
-export const toLocalInput = (value: string | null) =>
+export const toLocalInput = (
+  value: string | null,
+  precision: "minutes" | "seconds" = "minutes",
+) =>
   value
-    ? new Date(Date.parse(value) + 7 * 3600000).toISOString().slice(0, 16)
+    ? new Date(Date.parse(value) + 7 * 3600000)
+        .toISOString()
+        .slice(0, precision === "seconds" ? 19 : 16)
     : "";
 export const fromLocalInput = (value: string) =>
-  value ? new Date(`${value}:00+07:00`).toISOString() : "";
+  value ? new Date(`${value}+07:00`).toISOString() : "";
 export function availableAlias(name: string, taken: string[]) {
   const base = slug(name).slice(0, 65) || "khach-moi";
   let alias = base;

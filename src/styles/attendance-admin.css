@@ -31,6 +31,9 @@
 #editor-attendance .gate-window fieldset {
   min-width: 0;
   margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  align-items: start;
+  gap: 0.75rem;
   padding: 1rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
@@ -42,13 +45,18 @@
 #editor-attendance .gate-window legend::first-letter {
   text-transform: uppercase;
 }
-#editor-attendance .gate-window .filters {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
+#editor-attendance .gate-window .field-label {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
 }
-#editor-attendance .gate-window :is(label, input, select) {
-  min-width: 0;
+#editor-attendance .gate-window .segmented-time {
+  width: 100%;
+  justify-content: center;
+  padding-block: 0;
+}
+#editor-attendance .gate-window input[type="date"] {
+  min-height: 46px;
   max-width: 100%;
 }
 

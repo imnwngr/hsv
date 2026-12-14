@@ -1,5 +1,8 @@
 import { useRef } from "react";
 
+export const isCompleteTime = (value: string) =>
+  /^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(value);
+
 export function SegmentedTime({
   value,
   label,
@@ -13,7 +16,7 @@ export function SegmentedTime({
 }) {
   const refs = useRef<Array<HTMLInputElement | null>>([]);
   const parts = value ? value.split(":") : ["", "", ""];
-  const invalid = !!value && !/^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(value);
+  const invalid = !!value && !isCompleteTime(value);
   const focus = (index: number) => {
     refs.current[index]?.focus();
     refs.current[index]?.select();

@@ -1,4 +1,4 @@
-import { gfMultiply, qrBase, qrDataPositions, QR_SIZE } from "./qr";
+import { qrPurpose, gfMultiply, qrBase, qrDataPositions, QR_SIZE } from "./qr";
 type Point = { x: number; y: number; size: number; hits: number };
 function power(exponent: number) {
   let x = 1;
@@ -83,7 +83,7 @@ export function correctCodewords(input: number[]) {
     return null;
   return data;
 }
-export function decodeMatrix(grid: boolean[][]) {
+export function decodeMatrix(grid: boolean[][], onMalformed?: () => void) {
   if (grid.length !== QR_SIZE || grid.some((r) => r.length !== QR_SIZE))
     return null;
   const bytes = Array<number>(100).fill(0);
@@ -96,13 +96,18 @@ export function decodeMatrix(grid: boolean[][]) {
   const corrected = correctCodewords(bytes);
   if (!corrected || corrected[0] >>> 4 !== 4) return null;
   const length = (corrected[0] & 15) * 16 + (corrected[1] >>> 4);
-  if (length !== 69) return null;
+  if (length !== 69) {
+    onMalformed?.();
+    return null;
+  }
   let value = "";
   for (let i = 0; i < length; i++)
     value += String.fromCharCode(
       (corrected[i + 1] & 15) * 16 + (corrected[i + 2] >>> 4),
     );
-  return /^HSV1:[0-9a-f]{64}$/.test(value) ? value : null;
+  if (qrPurpose(value)) return value;
+  onMalformed?.();
+  return null;
 }
 function ratio(runs: number[]) {
   const unit = runs.reduce((a, b) => a + b, 0) / 7;
@@ -148,6 +153,7 @@ function homography(source: number[][], destination: number[][]) {
 }
 export function decodeQrImage(
   image: ImageData | { width: number; height: number; data: Uint8ClampedArray },
+  onMalformed?: () => void,
 ) {
   const { width, height, data } = image;
   const gray = new Uint8Array(width * height),
@@ -285,7 +291,7 @@ export function decodeQrImage(
               return black(p.x, p.y);
             }),
           );
-        const plain = decodeMatrix(sample(affine));
+        const plain = decodeMatrix(sample(affine), onMalformed);
         if (plain) return plain;
         // Locate the alignment target near the predicted bottom-right, then rectify perspective.
         const expected = affine(26, 26);
@@ -333,7 +339,7 @@ export function decodeQrImage(
             ],
           );
           if (transform) {
-            const result = decodeMatrix(sample(transform));
+            const result = decodeMatrix(sample(transform), onMalformed);
             if (result) return result;
           }
         }

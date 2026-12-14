@@ -1,4 +1,4 @@
-// HSV projection uses QR version 4, level L, byte mode, mask 0 (80 data + 20 RS codewords).
+// HSV attendance uses QR version 4, level L, byte mode, mask 0 (80 data + 20 RS codewords).
 // Keeping the format fixed allows a small camera fallback without a service or a runtime dependency.
 export const QR_SIZE = 33;
 export function gfMultiply(x: number, y: number) {
@@ -68,8 +68,18 @@ export function qrDataPositions(reserved: boolean[][]) {
   }
   return points;
 }
+export function qrPurpose(text: string): "self" | "staff" | null {
+  if (
+    typeof text !== "string" ||
+    text.length !== 69 ||
+    !/^HSV[1S]:[0-9a-f]{64}$/.test(text)
+  )
+    return null;
+  return text.startsWith("HSVS:") ? "staff" : "self";
+}
+
 export function encodeQr(text: string) {
-  if (!/^HSV1:[0-9a-f]{64}$/.test(text)) throw Error("Invalid HSV QR payload");
+  if (!qrPurpose(text)) throw Error("Invalid HSV QR payload");
   const bytes = new TextEncoder().encode(text),
     bits: number[] = [];
   const append = (value: number, count: number) => {

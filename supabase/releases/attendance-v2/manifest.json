@@ -1,0 +1,73 @@
+{
+  "release": "attendance-v2",
+  "project_ref": "trdofhdspbkwgernwybp",
+  "baseline": ["../hsv4/manifest.json", "../role-management/manifest.json"],
+  "source_commit": "19af44e90f1fd5ef4da051f6c277252b6e6c592f",
+  "status": "pending",
+  "approval": "Local implementation and isolated tests only. Live database, Edge and Pages not approved.",
+  "hash_encoding": "SHA-256 UTF-8 with CRLF normalized to LF",
+  "preflight": {
+    "file": "00-preflight.sql",
+    "sha256": "22fc77ff11b991e70c9e0d491fe9c42db1244ae8191fe57b7825d89a72194353"
+  },
+  "steps": [
+    {
+      "order": 1,
+      "name": "hsv_attendance_v2_roles",
+      "file": "01-roles.sql",
+      "sha256": "dddc80a014d949a2d7b8a85cf3e451bdff8d8950939657b967a710c091c17641",
+      "status": "pending",
+      "migration_version": null,
+      "migration_file": null
+    },
+    {
+      "order": 2,
+      "name": "hsv_attendance_v2_core",
+      "file": "02-core.sql",
+      "sha256": "60bf8ded0f69c222fab54c4be2490e9cd9348683a4c4f45e5f0950e3491449a5",
+      "status": "pending",
+      "migration_version": null,
+      "migration_file": null
+    },
+    {
+      "order": 3,
+      "name": "hsv_attendance_v2_staff",
+      "file": "03-staff.sql",
+      "sha256": "4f85124446cee993ff52b10130a53fe949535c6645bbee2ae92b3dd2546d5c0e",
+      "status": "pending",
+      "migration_version": null,
+      "migration_file": null
+    },
+    {
+      "order": 4,
+      "name": "hsv_attendance_v2_admin",
+      "file": "04-admin.sql",
+      "sha256": "ce96558c3ac22348629196f1bff152c97e5787d007df86ab79ead31367ee273f",
+      "status": "pending",
+      "migration_version": null,
+      "migration_file": null
+    }
+  ],
+  "postflight": {
+    "file": "05-postflight.sql",
+    "sha256": "fbc16b6054033c325ddd04b876897f84cef079e11ac4bad358b570a19099afd1"
+  },
+  "snapshots": {
+    "before": null,
+    "after": null,
+    "scope": "Pending authorized capture. No production rows or credentials."
+  },
+  "edge": {
+    "name": "manage-editors",
+    "status": "pending",
+    "file": "../../functions/manage-editors/index.ts",
+    "sha256": "e70a15bebc54693d6bcde2ba34c1793c2fadb49480593f90736d061c604eade3",
+    "version": null,
+    "verify_jwt": true
+  },
+  "frontend": {
+    "status": "pending",
+    "gate": "../../../scripts/check-hsv-backend.mjs",
+    "sha256": "20379529ef20613b0c7e1836d73ba07d8b7eae52e60298ed90130247fbc283bc"
+  }
+}

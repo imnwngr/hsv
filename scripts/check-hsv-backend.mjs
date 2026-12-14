@@ -40,14 +40,17 @@ const attendance = await globalThis.fetch(
 );
 const attendanceCapabilities = attendance.ok ? await attendance.json() : null;
 if (
-  attendanceCapabilities?.version !== 1 ||
-  attendanceCapabilities?.duration_minutes !== true
+  attendanceCapabilities?.version !== 2 ||
+  attendanceCapabilities?.duration_minutes !== true ||
+  attendanceCapabilities?.staff_verified !== true ||
+  attendanceCapabilities?.audit !== true ||
+  attendanceCapabilities?.student_locked !== true
 )
   throw Error(
     "Attendance backend is not approved/applied. Do not deploy this frontend until the reviewed schema is available.",
   );
 console.log(
-  "PASS attendance schema capability v1 with configurable duration. This does not verify live camera/GPS or the optional Maps link resolver.",
+  "PASS Attendance v2: duration, Staff, audit and student ID protection. This does not verify live camera/GPS or the optional Maps link resolver.",
 );
 const release = await globalThis.fetch(
   new URL("/rest/v1/rpc/hsv4_capabilities", endpoint),
@@ -61,9 +64,12 @@ const release = await globalThis.fetch(
 const releaseCapabilities = release.ok ? await release.json() : null;
 if (
   releaseCapabilities?.version !== 4 ||
-  releaseCapabilities?.duplicate_event !== true
+  releaseCapabilities?.duplicate_event !== true ||
+  releaseCapabilities?.attendance?.version !== 2
 )
-  throw Error("HSV4 event duplication migration is not available.");
+  throw Error(
+    "HSV4 event duplication or nested Attendance v2 is not available.",
+  );
 console.log("PASS HSV4 release capability includes event duplication.");
 const roles = await globalThis.fetch(
   new URL("/rest/v1/rpc/account_role_capabilities", endpoint),
@@ -76,11 +82,12 @@ const roles = await globalThis.fetch(
 );
 const roleCapabilities = roles.ok ? await roles.json() : null;
 if (
-  roleCapabilities?.version !== 1 ||
-  !roleCapabilities.admin_assignment ||
-  !roleCapabilities.last_admin_guard
+  roleCapabilities?.version !== 2 ||
+  roleCapabilities?.staff !== true ||
+  roleCapabilities?.admin_assignment !== true ||
+  roleCapabilities?.last_admin_guard !== true
 )
   throw Error("Account role management migration is not available.");
 console.log(
-  "PASS account roles support Admin assignment and last-Admin protection.",
+  "PASS account roles v2: Staff, Admin assignment and last-Admin protection.",
 );

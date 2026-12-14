@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { mkdir } from "node:fs/promises";
 import { designBackend, managementCapabilities } from "./redesign-fixtures";
 type Role = "admin" | "editor" | "staff";
-async function fixture(page: Page, actor: Role = "admin") {
+async function fixture(page: Page, actor: Role = "admin", staffReady = true) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await designBackend(page, { admin: true });
   const rows = [
@@ -25,6 +25,12 @@ async function fixture(page: Page, actor: Role = "admin") {
       role: "editor" as Role,
       status: "confirmed",
     },
+    {
+      user_id: "staff",
+      email: "staff@fixture.invalid",
+      role: "staff" as Role,
+      status: "invited",
+    },
   ];
   const control = {
     actor,
@@ -45,7 +51,7 @@ async function fixture(page: Page, actor: Role = "admin") {
     const body = r.request().postDataJSON();
     if (body.action === "capabilities")
       return r.fulfill({
-        json: managementCapabilities,
+        json: { ...managementCapabilities, staff: staffReady },
       });
     control.calls.push(body);
     if (control.fail)
@@ -88,9 +94,25 @@ async function expectReadOnly(page: Page) {
   const add = page.getByRole("button", { name: "Thêm tài khoản" });
   await expect(add).toBeVisible();
   await expect(add).toBeDisabled();
-  const actions = page.locator(".role-actions button");
-  await expect(actions.first()).toBeVisible();
-  for (const button of await actions.all()) await expect(button).toBeDisabled();
+  await row(page, "editor@fixture.invalid").click();
+  const panel = page.getByRole("dialog");
+  await expect(panel.getByRole("note")).toContainText("Chỉ Admin");
+  await expect(panel.getByRole("radio")).toHaveCount(3);
+  for (const radio of await panel.getByRole("radio").all())
+    await expect(radio).toBeDisabled();
+  await expect(panel.getByRole("button", { name: "Lưu" })).toBeDisabled();
+  await expect(
+    panel.getByRole("button", { name: "Thu hồi quyền" }),
+  ).toBeDisabled();
+  await page.keyboard.press("Escape");
+}
+async function review(page: Page, email: string, next: string) {
+  await row(page, email).click();
+  const panel = page.getByRole("dialog");
+  await panel.getByRole("radio", { name: next, exact: true }).check();
+  await panel.getByRole("button", { name: "Lưu" }).click();
+  await expect(panel).toHaveAccessibleName(`Đổi vai trò thành ${next}?`);
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
 }
 async function shot(page: Page, name: string) {
   await mkdir(".local/account-roles", { recursive: true });
@@ -109,32 +131,25 @@ test("account roles promote and demote, preserve failed confirmation, and refuse
 }, info) => {
   const c = await fixture(page);
   const editor = row(page, "editor@fixture.invalid");
-  await editor.getByRole("button", { name: "Nâng thành Admin" }).click();
+  await review(page, "editor@fixture.invalid", "Admin");
   await page.getByRole("button", { name: "Hủy", exact: true }).click();
   expect(c.calls).toHaveLength(0);
-  await editor.getByRole("button", { name: "Nâng thành Admin" }).click();
+  await expect(page.getByRole("radio", { name: "Admin" })).toBeChecked();
+  await page.getByRole("button", { name: "Lưu" }).click();
   await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
-  await expect(
-    editor.getByRole("button", { name: "Hạ thành Editor" }),
-  ).toBeVisible();
+  await expect(editor.locator(".role-badge")).toHaveText("Admin");
   expect(c.calls[0]).toMatchObject({
     action: "set_role",
     expected_role: "editor",
     role: "admin",
   });
-  await row(page, "other-admin@fixture.invalid")
-    .getByRole("button", { name: "Hạ thành Editor" })
-    .click();
+  await review(page, "other-admin@fixture.invalid", "Editor");
   await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
   await expect(
-    row(page, "other-admin@fixture.invalid").getByRole("button", {
-      name: "Nâng thành Admin",
-    }),
-  ).toBeVisible();
+    row(page, "other-admin@fixture.invalid").locator(".role-badge"),
+  ).toHaveText("Editor");
   c.fail = "last_admin";
-  await row(page, "admin@fixture.invalid")
-    .getByRole("button", { name: "Hạ thành Editor" })
-    .click();
+  await review(page, "admin@fixture.invalid", "Editor");
   await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
   await expect(
     page.getByText(/Cần giữ ít nhất một Admin hoạt động/),
@@ -206,6 +221,102 @@ test("account roles Editor remains read-only including its own row", async ({
   await expectReadOnly(page);
   expect(c.calls).toHaveLength(0);
 });
+test("account roles drawer: keyboard navigation, cancel both steps and restore focus without a write", async ({
+  page,
+}) => {
+  const c = await fixture(page);
+  const account = row(page, "editor@fixture.invalid");
+  await expect(page.locator(".role-list button")).toHaveCount(4);
+  await account.focus();
+  await page.keyboard.press("Enter");
+  const panel = page.getByRole("dialog");
+  const editor = panel.getByRole("radio", { name: "Editor" });
+  const staff = panel.getByRole("radio", { name: "Staff" });
+  await expect(editor).toBeChecked();
+  await expect(editor).toBeFocused();
+  await expect(panel.getByRole("button", { name: "Lưu" })).toBeDisabled();
+  await page.keyboard.press("ArrowDown");
+  await expect(staff).toBeChecked();
+  await panel.getByRole("button", { name: "Lưu" }).click();
+  await expect(panel.getByRole("button", { name: "Hủy" })).toBeFocused();
+  await expect(panel).toContainText("Staff Verified");
+  await page.keyboard.press("Escape");
+  await expect(staff).toBeFocused();
+  await panel.getByRole("button", { name: "Thu hồi quyền" }).click();
+  await expect(panel).toHaveAccessibleName("Thu hồi quyền Editor?");
+  await expect(panel).toContainText("Tài khoản đăng nhập vẫn được giữ");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(account).toBeFocused();
+  await account.click();
+  await expect(editor).toBeChecked();
+  await panel.getByRole("button", { name: "Đóng", exact: true }).click();
+  expect(c.calls).toEqual([]);
+});
+
+test("account roles: Staff capability is required in both directions and for Staff revocation", async ({
+  page,
+}) => {
+  const c = await fixture(page, "admin", false);
+  const panel = page.getByRole("dialog");
+  await row(page, "editor@fixture.invalid").click();
+  await expect(panel.getByRole("radio", { name: "Staff" })).toBeDisabled();
+  await expect(panel.getByRole("radio", { name: "Admin" })).toBeEnabled();
+  await expect(
+    panel.getByRole("button", { name: "Thu hồi quyền" }),
+  ).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await row(page, "staff@fixture.invalid").click();
+  await expect(panel.getByRole("note")).toContainText("hỗ trợ Staff");
+  for (const radio of await panel.getByRole("radio").all())
+    await expect(radio).toBeDisabled();
+  await expect(
+    panel.getByRole("button", { name: "Thu hồi quyền" }),
+  ).toBeDisabled();
+  expect(c.calls).toEqual([]);
+});
+
+test("account roles: Staff change submits only after confirmation and stays locked while pending", async ({
+  page,
+}) => {
+  const c = await fixture(page);
+  await review(page, "editor@fixture.invalid", "Staff");
+  expect(c.calls).toEqual([]);
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/functions/v1/manage-editors", async (route) => {
+    if (route.request().postDataJSON().action === "set_role") await wait;
+    return route.fallback();
+  });
+  const panel = page.getByRole("dialog");
+  try {
+    await panel.getByRole("button", { name: "Xác nhận" }).click();
+    await expect(
+      panel.getByRole("button", { name: "Đang xử lý…" }),
+    ).toBeDisabled();
+    await expect(panel.getByRole("button", { name: "Hủy" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(panel).toHaveCount(0);
+  expect(c.calls).toEqual([
+    {
+      action: "set_role",
+      user_id: "editor",
+      role: "staff",
+      expected_role: "editor",
+    },
+  ]);
+  await expect(
+    row(page, "editor@fixture.invalid").locator(".role-badge"),
+  ).toHaveText("Staff");
+});
+
 test("account roles controls and add dialog fit mobile through desktop", async ({
   page,
 }, info) => {
@@ -213,9 +324,29 @@ test("account roles controls and add dialog fit mobile through desktop", async (
   await fixture(page);
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 850 });
+    await page.evaluate(() => window.scrollTo(0, 0));
     await shot(page, `directory-${width}`);
-    await page.getByRole("button", { name: "Thêm tài khoản" }).click();
+    await row(page, "editor@fixture.invalid").click();
     const dialog = page.getByRole("dialog");
+    const bounds = await dialog.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(Math.abs(bounds!.x + bounds!.width - width)).toBeLessThan(1);
+    if (width <= 600) {
+      expect(bounds!.width).toBe(width);
+      expect(Math.abs(bounds!.y + bounds!.height - 850)).toBeLessThan(1);
+    } else {
+      expect(bounds!.x).toBeGreaterThan(0);
+      expect(bounds!.height).toBe(850);
+    }
+    await dialog.getByRole("radio", { name: "Staff" }).check();
+    await expect(dialog.getByRole("button", { name: "Lưu" })).toBeInViewport();
+    await shot(page, `drawer-${width}`);
+    expect(
+      (await new AxeBuilder({ page }).include("dialog[open]").analyze())
+        .violations,
+    ).toEqual([]);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Thêm tài khoản" }).click();
     await dialog.getByLabel("Vai trò", { exact: true }).selectOption("admin");
     await shot(page, `add-admin-${width}`);
     expect(

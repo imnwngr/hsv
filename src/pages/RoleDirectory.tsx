@@ -3,22 +3,16 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { db, errorMessage } from "../lib/supabase";
 import { ErrorState, Loading } from "../components/Feedback";
-import { Confirm } from "../components/Confirm";
+import {
+  AccountRow,
+  RoleDrawer,
+  type Account,
+} from "../features/admin/RoleDrawer";
+import "../styles/role-directory.css";
 import { accountMessages, accountResultMessage } from "../lib/editorAccounts";
 import { useAdminRole } from "../features/admin/Auth";
-import {
-  allowed,
-  isRole,
-  roleLabels,
-  type Role,
-} from "../features/admin/permissions";
+import { allowed, isRole, roleLabels } from "../features/admin/permissions";
 import { client } from "../lib/queryClient";
-interface Account {
-  user_id: string;
-  email: string;
-  role: Role;
-  status: string;
-}
 export default function RoleDirectory() {
   const admin = allowed(useAdminRole(), "manage");
   const [search, setSearch] = useState(""),
@@ -29,7 +23,6 @@ export default function RoleDirectory() {
     [target, setTarget] = useState<Account | null>(null);
   const [recovering, setRecovering] = useState(false);
   const [selectedRole, setSelectedRole] = useState<Account["role"]>("editor");
-  const [targetRole, setTargetRole] = useState<Account["role"] | null>(null);
   const [feedback, setFeedback] = useState<{
     text: string;
     success: boolean;
@@ -126,6 +119,7 @@ export default function RoleDirectory() {
       (body.role === "staff" || body.expected_role === "staff") &&
       !staffReady
     ) {
+      if (body.action !== "add") return accountMessages.backend_not_ready;
       setFeedback({ text: accountMessages.backend_not_ready, success: false });
       return;
     }
@@ -135,6 +129,7 @@ export default function RoleDirectory() {
     activeRequest.current = controller;
     const timer = window.setTimeout(() => controller.abort(), 35000);
     let failureCode = "outcome_unknown";
+    let roleUpdated = false;
     try {
       const r = await db().functions.invoke("manage-editors", {
         body,
@@ -174,9 +169,8 @@ export default function RoleDirectory() {
             ? `Đã đổi vai trò thành ${roleLabels[body.role]}`
             : `Đã thu hồi quyền ${roleLabels[body.role]}`,
         );
-        setDialog(false);
+        roleUpdated = true;
       }
-      setTarget(null);
     } catch (e) {
       if (activeRequest.current !== controller) return;
       const text = controller.signal.aborted
@@ -196,7 +190,7 @@ export default function RoleDirectory() {
               "request_failed",
             ].includes(failureCode),
         });
-      else toast.error(text);
+      else return text;
     } finally {
       window.clearTimeout(timer);
       if (activeRequest.current === controller) {
@@ -206,6 +200,7 @@ export default function RoleDirectory() {
           client.invalidateQueries({ queryKey: ["account-add-recovery"] }),
         ]);
         activeRequest.current = null;
+        if (roleUpdated) setTarget(null);
         setBusy(false);
       }
     }
@@ -265,6 +260,7 @@ export default function RoleDirectory() {
         <label>
           Tìm email
           <input
+            id="role-directory-search"
             type="search"
             placeholder="Nhập email tài khoản"
             value={search}
@@ -284,73 +280,12 @@ export default function RoleDirectory() {
       {!admin && <p className="notice">Danh sách chỉ đọc.</p>}
       <div className="role-list">
         {rows.length ? (
-          rows.map((r) => (
-            <div className="panel role-row" key={r.user_id}>
-              <div>
-                <strong>{r.email}</strong>
-                <p>
-                  <span
-                    className={`status ${r.role === "admin" ? "published" : ""}`}
-                  >
-                    {roleLabels[r.role]}
-                  </span>{" "}
-                  ·{" "}
-                  {r.status === "invited"
-                    ? "Chờ nhận lời mời"
-                    : r.status === "confirmed"
-                      ? "Đã xác nhận"
-                      : "Chưa xác nhận"}
-                </p>
-              </div>
-              <div className="actions role-actions">
-                {(["admin", "editor", "staff"] as const)
-                  .filter((next) => next !== r.role)
-                  .map((next) => {
-                    const disabled =
-                      !admin ||
-                      (!staffReady && (r.role === "staff" || next === "staff"));
-                    return (
-                      <button
-                        key={next}
-                        className={
-                          disabled ? "secondary permission-muted" : "secondary"
-                        }
-                        disabled={busy || disabled}
-                        onClick={
-                          disabled
-                            ? undefined
-                            : () => {
-                                setTargetRole(next);
-                                setTarget(r);
-                              }
-                        }
-                      >
-                        {next === "admin"
-                          ? "Nâng thành Admin"
-                          : next === "editor" && r.role === "admin"
-                            ? "Hạ thành Editor"
-                            : `Chuyển thành ${roleLabels[next]}`}
-                      </button>
-                    );
-                  })}
-                <button
-                  className={admin ? "secondary" : "secondary permission-muted"}
-                  disabled={
-                    busy || !admin || (r.role === "staff" && !staffReady)
-                  }
-                  onClick={
-                    !admin
-                      ? undefined
-                      : () => {
-                          setTargetRole(null);
-                          setTarget(r);
-                        }
-                  }
-                >
-                  Thu hồi {roleLabels[r.role]}
-                </button>
-              </div>
-            </div>
+          rows.map((account) => (
+            <AccountRow
+              key={account.user_id}
+              account={account}
+              onOpen={() => setTarget(account)}
+            />
           ))
         ) : (
           <p>Không có tài khoản phù hợp.</p>
@@ -547,22 +482,28 @@ export default function RoleDirectory() {
           </form>
         </dialog>
       )}
-      {target && admin && (
-        <Confirm
-          title={
-            targetRole
-              ? `Đổi vai trò thành ${roleLabels[targetRole]}?`
-              : `Thu hồi quyền ${roleLabels[target.role]}?`
-          }
+      {target && (
+        <RoleDrawer
+          account={target}
+          admin={admin}
+          staffReady={staffReady}
           busy={busy}
+          stale={
+            !directory.data?.some(
+              (row) =>
+                row.user_id === target.user_id &&
+                row.role === target.role &&
+                row.email === target.email,
+            )
+          }
           onClose={() => setTarget(null)}
-          onConfirm={() =>
-            void mutate(
-              targetRole
+          onConfirm={(next) =>
+            mutate(
+              next
                 ? {
                     action: "set_role",
                     user_id: target.user_id,
-                    role: targetRole,
+                    role: next,
                     expected_role: target.role,
                   }
                 : {
@@ -572,15 +513,7 @@ export default function RoleDirectory() {
                   },
             )
           }
-        >
-          {targetRole === "admin"
-            ? `Tài khoản ${target.email} sẽ được quản lý tài khoản và nội dung.`
-            : targetRole === "staff"
-              ? `Tài khoản ${target.email} chỉ được quét QR và xác nhận tại mọi sự kiện bật Staff Verified, không còn quyền quản trị nội dung hay tài khoản.`
-              : targetRole === "editor"
-                ? `Tài khoản ${target.email} được chỉnh sửa nội dung và quản lý kết quả, không được quét tại cổng hay quản lý tài khoản.`
-                : `Tài khoản ${target.email} sẽ mất quyền truy cập không gian quản trị. Tài khoản đăng nhập vẫn được giữ.`}
-        </Confirm>
+        />
       )}
     </section>
   );

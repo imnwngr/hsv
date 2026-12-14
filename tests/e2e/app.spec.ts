@@ -1840,10 +1840,11 @@ for (const role of ["admin", "editor"])
         await page
           .getByRole("button", { name: "Đóng điều hướng", exact: true })
           .click();
+      await page.getByRole("button", { name: /editor@example\.invalid/ }).click();
+      const revoke = page.getByRole("button", { name: "Thu hồi quyền" });
       if (role === "admin") {
-        await expect(
-          page.getByRole("button", { name: "Thu hồi Editor" }),
-        ).toHaveCount(1);
+        await expect(revoke).toBeEnabled();
+        await page.keyboard.press("Escape");
         await page.getByRole("button", { name: "Thêm tài khoản" }).click();
         await expect(page.getByRole("dialog")).toBeVisible();
         const options = page
@@ -1858,11 +1859,10 @@ for (const role of ["admin", "editor"])
         ]);
         await page.getByRole("button", { name: "Hủy", exact: true }).click();
       } else {
+        await expect(revoke).toBeDisabled();
+        await page.keyboard.press("Escape");
         await expect(
           page.getByRole("button", { name: "Thêm tài khoản" }),
-        ).toBeDisabled();
-        await expect(
-          page.getByRole("button", { name: "Thu hồi Editor" }),
         ).toBeDisabled();
       }
       expect(
@@ -1922,7 +1922,10 @@ test("role revoke confirms, shows server error and refreshes on success (mock AP
     });
   });
   await page.goto("/hsv/admin/roles");
-  await page.getByRole("button", { name: "Thu hồi Editor" }).click();
+  await page.getByRole("button", { name: /editor@example\.invalid/ }).click();
+  await page.getByRole("button", { name: "Thu hồi quyền" }).click();
+  await expect(page.getByRole("dialog")).toHaveAccessibleName("Thu hồi quyền Editor?");
+  expect(revoked).toBe(false);
   await expect(page.getByRole("dialog")).toContainText(
     "editor@example.invalid",
   );
@@ -1937,6 +1940,7 @@ test("role revoke confirms, shows server error and refreshes on success (mock AP
   await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText("Không có tài khoản phù hợp.")).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Tìm email" })).toBeFocused();
 });
 
 test("role directory loading, empty and denied states (mock API)", async ({

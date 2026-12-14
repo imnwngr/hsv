@@ -836,10 +836,6 @@ html:has(.dirty-save-bar) {
   font-size: 0.875rem;
   margin-bottom: 1rem;
 }
-.role-list {
-  display: grid;
-  gap: 0.75rem;
-}
 .role-row {
   display: flex;
   align-items: center;
@@ -853,13 +849,6 @@ html:has(.dirty-save-bar) {
   overflow-wrap: anywhere;
   font-size: 0.9375rem;
   font-weight: 500;
-}
-.role-row .role-actions {
-  flex: 0 1 auto;
-  flex-wrap: wrap;
-  min-width: 0;
-  justify-content: flex-end;
-  margin: 0;
 }
 .role-field {
   display: grid;

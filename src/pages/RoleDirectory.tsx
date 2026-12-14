@@ -223,7 +223,7 @@ export default function RoleDirectory() {
       (!filter || r.role === filter),
   );
   return (
-    <section className="admin">
+    <section className="admin role-directory">
       <div className="section-head">
         <div>
           <p className="section-label">Tài khoản & quyền truy cập</p>
@@ -237,11 +237,14 @@ export default function RoleDirectory() {
           Thêm tài khoản
         </button>
       </div>
-      <div className="role-summary">
-        Admin quản lý tài khoản, nội dung và quét tại cổng. Editor quản lý sự
-        kiện, thiệp, khách mời và kết quả điểm danh nhưng không quét tại cổng.
-        Staff chỉ quét QR sinh viên ở các sự kiện đã bật Staff Verified.
-      </div>
+      <details className="role-summary">
+        <summary>Quyền của từng vai trò</summary>
+        <p>
+          Admin quản lý tài khoản, nội dung và quét tại cổng. Editor quản lý sự
+          kiện, thiệp, khách mời và kết quả điểm danh nhưng không quét tại cổng.
+          Staff chỉ quét QR sinh viên ở các sự kiện đã bật Staff Verified.
+        </p>
+      </details>
       {admin && !capabilities.isPending && !staffReady && (
         <p className="notice" role="status">
           Chưa xác minh được hỗ trợ Staff. Cần cập nhật dịch vụ tài khoản và
@@ -262,7 +265,7 @@ export default function RoleDirectory() {
           <input
             id="role-directory-search"
             type="search"
-            placeholder="Nhập email tài khoản"
+            placeholder="Nhập email"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />

@@ -829,13 +829,6 @@ html:has(.dirty-save-bar) {
 .directory-backdrop {
   display: none;
 }
-.role-summary {
-  padding: 1rem 1.25rem;
-  border-left: 3px solid var(--brand);
-  background: var(--surface-muted);
-  font-size: 0.875rem;
-  margin-bottom: 1rem;
-}
 .role-row {
   display: flex;
   align-items: center;

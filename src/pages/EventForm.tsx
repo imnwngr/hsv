@@ -1,3 +1,4 @@
+import { useAdminLifetime } from "../features/admin/Auth";
 import { AutoGrowingTextarea } from "../components/AutoGrowingTextarea";
 import { EventAppearance } from "../components/EventAppearance";
 import { DEFAULT_THEME, normalizeTheme } from "../lib/eventTheme";
@@ -28,9 +29,10 @@ import { InvitationManager } from "../features/invitations/InvitationManager";
 import { Confirm } from "../components/Confirm";
 import { EditorNavigation } from "../components/EditorNavigation";
 import { AttendanceEditor } from "../features/attendance/AttendanceEditor";
+import { isDefaultAttendance } from "../features/attendance/configPolicy";
 import {
-  defaultAttendance,
   attendanceDate,
+  attendanceMethods,
   attendanceTime,
   attendanceTimeOnEvent,
 } from "../features/attendance/model";
@@ -80,6 +82,7 @@ function EventEditor({
   guests: Guest[];
   invitations: Invitation[];
 }) {
+  const active = useAdminLifetime();
   const navigate = useNavigate(),
     cache = useQueryClient();
   const initialMethod =
@@ -156,6 +159,7 @@ function EventEditor({
     change(key, value);
     if (
       !previous.attendance_config ||
+      !attendanceMethods(previous.attendance_config).self_checkin ||
       !attendanceDate(
         "round_one",
         next.starts_at,
@@ -258,11 +262,14 @@ function EventEditor({
               uploaded = await uploadVenueImage(imageFile);
               values.venue_image_path = uploaded;
             }
+            if (!active.current) return;
             if (musicFile) {
               musicUploaded = await uploadMusic(musicFile);
               values.music_path = musicUploaded;
             }
+            if (!active.current) return;
             const saved = await saveEvent(values, selected, event);
+            if (!active.current) return;
             savedSuccessfully = true;
             setMusicFile(null);
             if (event?.music_path && event.music_path !== saved.music_path) {
@@ -285,12 +292,18 @@ function EventEditor({
                 toast.error("Sự kiện đã lưu; cần dọn ảnh cũ chưa dùng.");
               }
             }
+            if (!active.current) return;
             form.reset({ ...initial, ...saved });
             setSelected(selected);
-            await cache.invalidateQueries();
+            // Refetching the old code after a rename would remove this editor
+            // before it can navigate. The destination fetches the new code.
+            void cache.invalidateQueries({
+              refetchType: saved.code === event?.code ? "active" : "none",
+            });
             toast.success("Đã lưu sự kiện");
             navigate(`/admin/edit/${saved.code}`, { replace: true });
           } catch (error) {
+            if (!active.current) return;
             if (musicUploaded && !savedSuccessfully) {
               try {
                 await discardMusic(musicUploaded);
@@ -591,10 +604,7 @@ function EventEditor({
               change(
                 "attendance_config",
                 !event?.attendance_config &&
-                  JSON.stringify(v) ===
-                    JSON.stringify(
-                      defaultAttendance(watch("starts_at"), watch("ends_at")),
-                    )
+                  isDefaultAttendance(v, watch("starts_at"), watch("ends_at"))
                   ? null
                   : v,
               )

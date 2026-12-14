@@ -1,4 +1,9 @@
 import { discardMusic } from "./music";
+import {
+  needsV2,
+  readAttendanceSupport,
+  upgradeRequired,
+} from "../attendance/configPolicy";
 import { db } from "../../lib/supabase";
 import type {
   ClubEvent,
@@ -112,14 +117,22 @@ export async function saveEvent(
     existing?.attendance_config ||
     existing?.default_invitation_id
   ) {
-    const capability = await db().rpc("attendance_capabilities");
-    if (capability.error || capability.data?.version !== 1)
-      throw Error(
-        "Backend chưa hỗ trợ điểm danh và thiệp mặc định. Thay đổi chưa được lưu.",
+    const support = await readAttendanceSupport();
+    if (
+      support.version !== 2 &&
+      (needsV2(event.attendance_config) || needsV2(existing?.attendance_config))
+    )
+      throw new Error(upgradeRequired);
+    if (
+      needsV2(existing?.attendance_config) &&
+      !needsV2(event.attendance_config)
+    )
+      throw new Error(
+        "Cấu hình điểm danh đã thay đổi. Tải lại sự kiện trước khi lưu.",
       );
     if (
       event.attendance_config?.duration_minutes !== undefined &&
-      capability.data?.duration_minutes !== true
+      !support.duration
     )
       throw Error(
         "Máy chủ chưa hỗ trợ thời lượng điểm danh tùy chỉnh. Thay đổi chưa được lưu.",
@@ -201,6 +214,20 @@ export async function saveEvent(
     p_id: existing?.id ?? null,
     p_expected_updated_at: existing?.updated_at ?? null,
   });
+  if (error?.message === "attendance_requirements_locked")
+    throw new Error(
+      "Sự kiện đã có hồ sơ điểm danh. Tải lại để xem tiêu chí đã chốt. Bạn chỉ có thể tạm dừng hoặc mở lại đúng phương thức.",
+    );
+  if (error?.message === "attendance_config_reload_required")
+    throw new Error(
+      "Cấu hình điểm danh đã thay đổi. Tải lại sự kiện trước khi lưu.",
+    );
+  if (error?.message === "attendance_upgrade_incomplete")
+    throw new Error(upgradeRequired);
+  if (error?.code === "23514" && event.attendance_config)
+    throw new Error(
+      "Cấu hình không hợp lệ. Kiểm tra lịch, vị trí và phương thức điểm danh trước khi lưu.",
+    );
   if (error) throw error;
   return data as ClubEvent;
 }

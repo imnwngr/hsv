@@ -1,0 +1,273 @@
+#editor-attendance :is(.method-options, .gate-window) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 1rem;
+}
+#editor-attendance .method-options label {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  cursor: pointer;
+}
+#editor-attendance .method-options label:has(:checked) {
+  border-color: var(--brand);
+  background: var(--selected);
+}
+#editor-attendance .method-options label:has(:disabled) {
+  cursor: not-allowed;
+  color: var(--muted);
+}
+#editor-attendance .method-options input {
+  flex: none;
+  margin-top: 0.125rem;
+}
+#editor-attendance .method-options small {
+  display: block;
+  margin-top: 0.25rem;
+}
+#editor-attendance .gate-window fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+#editor-attendance .gate-window legend {
+  font-size: 1rem;
+  padding-inline: 0.25rem;
+}
+#editor-attendance .gate-window legend::first-letter {
+  text-transform: uppercase;
+}
+#editor-attendance .gate-window .filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+#editor-attendance .gate-window :is(label, input, select) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.results-page,
+.results-filters label,
+.results-scroll {
+  min-width: 0;
+}
+.results-page h1 {
+  margin-block-end: 0.5rem;
+}
+.results-event {
+  margin-block-start: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.results-toolbar,
+.results-pages,
+.results-dialog-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+.results-toolbar {
+  margin-block: 1rem;
+}
+.results-toolbar :is(.actions, .event-views, p) {
+  margin: 0;
+}
+.results-toolbar .event-views {
+  flex-wrap: wrap;
+}
+.results-toolbar .event-views button {
+  white-space: normal;
+}
+.results-totals,
+.results-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  align-items: end;
+  gap: 0.75rem 1rem;
+  margin-block: 1.5rem;
+}
+.results-totals {
+  padding-block: 1rem;
+  border-block: 1px solid var(--border);
+}
+.results-totals dt,
+.results-filters label,
+.result-history dt {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.results-totals dd {
+  margin: 0.25rem 0 0;
+  font-size: 1.75rem;
+  font-weight: 600;
+  color: var(--forest);
+  font-variant-numeric: tabular-nums;
+}
+.results-filters select {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--ink);
+}
+.results-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  border-radius: var(--radius-panel);
+}
+.results-table {
+  font-size: var(--text-small);
+  line-height: 1.45;
+}
+.results-table thead {
+  background: var(--surface-muted);
+}
+.results-table :is(th, td) {
+  min-width: 7rem;
+  overflow-wrap: anywhere;
+}
+.results-table th[scope="row"] {
+  min-width: 9rem;
+}
+.results-table small {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--muted);
+}
+.results-table .result-completed {
+  color: var(--success);
+  font-weight: 600;
+}
+.results-table .result-actions {
+  min-width: 9rem;
+}
+.result-actions button {
+  width: 100%;
+  padding-inline: 0.5rem;
+  font-size: var(--text-small);
+}
+.result-actions button + button {
+  margin-top: 0.5rem;
+}
+.results-dialog {
+  max-width: min(700px, calc(100% - 24px));
+  overflow-wrap: anywhere;
+}
+.results-dialog-head h2 {
+  margin: 0;
+  font-size: clamp(1.25rem, 4vw, 1.625rem);
+}
+.results-dialog fieldset {
+  gap: 0.75rem;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.results-dialog legend {
+  font-size: 1rem;
+  margin-block-end: 0.75rem;
+}
+.results-dialog fieldset :is(input, textarea) {
+  max-width: 100%;
+  min-width: 0;
+}
+.results-dialog :is(.field-hint, .notice) {
+  margin-block: 0.75rem;
+}
+.results-pages {
+  margin-top: 1rem;
+}
+.result-history {
+  padding: 0;
+  list-style: none;
+}
+.result-history li {
+  padding-block: 1rem;
+  border-block-start: 1px solid var(--border);
+}
+.result-history dl {
+  margin: 0.75rem 0 0;
+  display: grid;
+  grid-template-columns: minmax(7rem, 1fr) minmax(0, 3fr);
+  gap: 0.5rem 1rem;
+}
+.result-history dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+@media (max-width: 760px) {
+  .results-page .results-table,
+  .results-table tbody,
+  .results-table tr,
+  .results-table th[scope="row"] {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .results-page .results-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .results-table tr {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    margin-bottom: 0.75rem;
+    padding: 0.875rem;
+  }
+  .results-table tr th[scope="row"] {
+    font-size: 1rem;
+    padding: 0.125rem 0 0.75rem;
+  }
+  .results-table tr td {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    padding: 0.625rem 0;
+    gap: 0.25rem 0.75rem;
+    min-width: 0;
+    width: 100%;
+  }
+  .results-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: var(--text-caption);
+  }
+  .results-table td[data-label] small {
+    grid-column: 2;
+    margin: 0;
+  }
+  .results-table tr .result-actions {
+    grid-template-columns: 1fr 1fr;
+    border: 0;
+    padding: 0.75rem 0 0;
+  }
+  .result-actions button + button {
+    margin: 0;
+  }
+  .results-toolbar .actions,
+  .results-toolbar .actions button {
+    width: 100%;
+  }
+}
+@media (max-width: 480px) {
+  .result-history dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.125rem;
+  }
+  .result-history dd {
+    margin-bottom: 0.375rem;
+  }
+  .results-pages button {
+    padding-inline: 0.5rem;
+    font-size: var(--text-caption);
+  }
+}

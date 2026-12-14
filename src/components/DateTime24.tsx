@@ -39,7 +39,7 @@ export function DateTime24({
         />
       </label>
       <div>
-        <p className="field-label">Giờ : phút : giây</p>
+        <p className="field-label">Giờ (24h)</p>
         <SegmentedTime
           value={time}
           label={label}

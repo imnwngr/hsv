@@ -1,13 +1,14 @@
 #editor-attendance :is(.method-options, .gate-window) {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 0.75rem 1rem;
 }
 #editor-attendance .method-options label {
-  flex-direction: row;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
   gap: 0.75rem;
-  padding: 1rem;
+  padding: 0.875rem 1rem;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-panel);
   cursor: pointer;
@@ -16,48 +17,76 @@
   border-color: var(--brand);
   background: var(--selected);
 }
+#editor-attendance .method-options label:has(:enabled):hover {
+  border-color: var(--brand);
+}
+#editor-attendance .method-options label:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+#editor-attendance .method-options input:focus-visible {
+  outline: none;
+}
+#editor-attendance .method-options svg {
+  color: var(--brand);
+}
 #editor-attendance .method-options label:has(:disabled) {
   cursor: not-allowed;
   color: var(--muted);
+  border-color: var(--border);
 }
-#editor-attendance .method-options input {
-  flex: none;
-  margin-top: 0.125rem;
+#editor-attendance .method-options label:has(:disabled) svg {
+  color: inherit;
 }
 #editor-attendance .method-options small {
   display: block;
-  margin-top: 0.25rem;
+  line-height: 1.45;
+  margin-top: 0.125rem;
+}
+.attendance-method-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.attendance-method-settings > p,
+.attendance-group-heading h4 {
+  margin: 0;
 }
 #editor-attendance .gate-window fieldset {
-  min-width: 0;
   margin: 0;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.75rem), 1fr));
   align-items: start;
-  gap: 0.75rem;
-  padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
+  gap: 0.625rem;
+  padding: 0;
+  border: 0;
 }
 #editor-attendance .gate-window legend {
-  font-size: 1rem;
-  padding-inline: 0.25rem;
+  font-size: 0.9375rem;
+  padding: 0;
+  margin-bottom: 0.375rem;
 }
 #editor-attendance .gate-window legend::first-letter {
   text-transform: uppercase;
 }
 #editor-attendance .gate-window .field-label {
-  margin: 0 0 0.5rem;
-  font-size: 0.875rem;
-  font-weight: 500;
+  margin: 0 0 0.25rem;
+}
+#editor-attendance .gate-window :is(label, .field-label) {
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  font-weight: 400;
 }
 #editor-attendance .gate-window .segmented-time {
   width: 100%;
   justify-content: center;
-  padding-block: 0;
+  padding: 0 0.25rem;
 }
 #editor-attendance .gate-window input[type="date"] {
   min-height: 46px;
   max-width: 100%;
+  font-size: 1rem;
+  padding: 0 0.5rem;
 }
 
 .results-page,

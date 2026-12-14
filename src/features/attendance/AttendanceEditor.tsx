@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from "react";
+import { QrCode, ScanLine } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
@@ -99,22 +100,35 @@ export function AttendanceEditor({
         Chỉ áp dụng cho thiệp nhóm đã công khai. Giờ Việt Nam (UTC+7). Tắt cả
         hai để tạm dừng mà vẫn giữ kết quả.
       </p>
-      <div className="method-options">
+      <div
+        className="method-options"
+        role="group"
+        aria-label="Phương thức điểm danh"
+      >
         {(
           [
             [
-              "self_checkin",
-              "Self Check-in",
-              "Sinh viên tự quét QR động của Ban Tổ chức và cung cấp vị trí.",
-            ],
-            [
               "staff_verified",
               "Staff Verified",
-              "Ban Tổ chức quét QR cá nhân và xác nhận trực tiếp.",
+              "Staff hoặc Admin quét QR cá nhân tại cổng.",
+              ScanLine,
+            ],
+            [
+              "self_checkin",
+              "Self Check-in",
+              "Sinh viên tự quét QR động và chia sẻ vị trí.",
+              QrCode,
             ],
           ] as const
-        ).map(([field, title, hint]) => (
+        ).map(([field, title, hint, Icon]) => (
           <label key={field}>
+            <Icon size={22} aria-hidden="true" />
+            <span>
+              <strong>{title}</strong>
+              <small className="field-hint" id={`method-${field}`}>
+                {hint}
+              </small>
+            </span>
             <input
               type="checkbox"
               aria-label={title}
@@ -139,12 +153,6 @@ export function AttendanceEditor({
                 onChange(next);
               }}
             />
-            <span>
-              <strong>{title}</strong>
-              <small className="field-hint" id={`method-${field}`}>
-                {hint}
-              </small>
-            </span>
           </label>
         ))}
       </div>
@@ -177,8 +185,8 @@ export function AttendanceEditor({
         <p className="notice">
           Đã chốt tiêu chí:{" "}
           {[
-            frozen.self_checkin && "Self Check-in",
             frozen.staff_verified && "Staff Verified",
+            frozen.self_checkin && "Self Check-in",
           ]
             .filter(Boolean)
             .join(" + ")}
@@ -190,13 +198,17 @@ export function AttendanceEditor({
         </p>
       )}
       {methods.staff_verified && (
-        <>
+        <section
+          className="attendance-method-settings"
+          aria-labelledby="gate-settings-title"
+        >
           <div className="attendance-group-heading">
             <div>
-              <h3>Thời gian xác nhận tại cổng</h3>
+              <h3 id="gate-settings-title">Thời gian xác nhận tại cổng</h3>
               <p className="field-hint">
-                Tất cả tài khoản Staff và Admin đều có thể xác nhận tại cổng
-                trong thời gian này.
+                {methods.self_checkin
+                  ? "Sinh viên cần được xác nhận tại cổng trước khi tự điểm danh đủ hai đợt."
+                  : "Sinh viên hoàn thành điểm danh ngay khi được xác nhận tại cổng."}
               </p>
             </div>
           </div>
@@ -222,21 +234,21 @@ export function AttendanceEditor({
               }
             />
           </div>
-          {methods.self_checkin && (
-            <p className="field-hint">
-              Sinh viên phải được xác nhận tại cổng trước khi tự điểm danh đủ
-              hai đợt.
-            </p>
-          )}
           {warning && (
             <p className="notice" role="status">
               {warning}
             </p>
           )}
-        </>
+        </section>
       )}
       {methods.self_checkin && (
-        <>
+        <section
+          className="attendance-method-settings"
+          aria-labelledby="self-settings-title"
+        >
+          <div className="attendance-group-heading">
+            <h3 id="self-settings-title">Thiết lập tự điểm danh</h3>
+          </div>
           <div className="attendance-settings">
             <label>
               Bán kính (m)
@@ -294,7 +306,7 @@ export function AttendanceEditor({
           </p>
           <div className="attendance-group-heading">
             <div>
-              <h3>Vị trí điểm danh</h3>
+              <h4>Vị trí điểm danh</h4>
               <p className="field-hint">
                 {config.pin_confirmed &&
                 config.pin_source === locationSource(event)
@@ -318,7 +330,7 @@ export function AttendanceEditor({
           )}
           <div className="attendance-group-heading">
             <div>
-              <h3>Hai đợt điểm danh</h3>
+              <h4>Hai đợt điểm danh</h4>
               <p className="field-hint">
                 Đổi thời lượng vẫn giữ giờ mở đã nhập.
               </p>
@@ -390,7 +402,7 @@ export function AttendanceEditor({
             theo thời lượng mỗi đợt. Đợt 1 mặc định quanh trung điểm, đợt 2 kết
             thúc cùng sự kiện.
           </p>
-        </>
+        </section>
       )}
       {(error || issues.length > 0) && (
         <p className="field-error" role="alert">

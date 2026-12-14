@@ -282,6 +282,22 @@ for (const [mode, methods] of Object.entries(modes)) {
     const self = box(page, "Self Check-in"),
       staff = box(page, "Staff Verified");
     await expect(staff).toBeEnabled();
+    const choices = section.getByRole("group", {
+      name: "Phương thức điểm danh",
+    });
+    await expect(choices.getByRole("checkbox").first()).toHaveAccessibleName(
+      "Staff Verified",
+    );
+    await expect(choices.getByRole("checkbox").last()).toHaveAccessibleName(
+      "Self Check-in",
+    );
+    await expect(
+      section.getByRole("region", { name: "Thời gian xác nhận tại cổng" }),
+    ).toHaveCount(methods.staff_verified ? 1 : 0);
+    await expect(
+      section.getByRole("region", { name: "Thiết lập tự điểm danh" }),
+    ).toHaveCount(methods.self_checkin ? 1 : 0);
+
     await expect(self).toBeChecked({ checked: methods.self_checkin });
     await expect(staff).toBeChecked({ checked: methods.staff_verified });
     await expect(section.getByLabel("Bán kính (m)")).toHaveCount(
@@ -294,12 +310,24 @@ for (const [mode, methods] of Object.entries(modes)) {
       await expect(button(page, "Quét QR sinh viên")).toBeDisabled();
     for (const width of isMobile ? [390] : [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 910 });
-      if (!isMobile)
-        await picture(
-          page,
-          "config-" + mode,
-          section.locator(".method-options"),
-        );
+      if (!isMobile) await picture(page, "config-" + mode, choices);
+      const staffBounds = await staff.boundingBox();
+      const selfBounds = await self.boundingBox();
+      if (width <= 390) expect(staffBounds!.y).toBeLessThan(selfBounds!.y);
+      if (width === 1440) expect(staffBounds!.x).toBeLessThan(selfBounds!.x);
+      if (methods.staff_verified) {
+        const gate = section.locator(".gate-window");
+        const fits = await gate.evaluate((el) => {
+          const fields = el.querySelectorAll(
+            "input, .segmented-time, fieldset",
+          );
+          return Array.from(fields).every(
+            (field) => field.scrollWidth <= field.clientWidth + 1,
+          );
+        });
+        expect(fits).toBe(true);
+      }
+
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
@@ -413,6 +441,7 @@ test("gate fields keep independent Vietnam dates, reject partial times and save 
   await expect(page.locator(".gate-window select")).toHaveCount(0);
 
   await startDay.fill("2099-10-19");
+  await minute.fill("00");
   await hour.fill("24");
   await expect(hour).toHaveValue("24");
   await expect(hour).toHaveAttribute("aria-invalid", "true");

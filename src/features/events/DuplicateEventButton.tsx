@@ -1,11 +1,18 @@
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { useAuth } from "../admin/Auth";
+import { useAdminLifetime, useAuth } from "../admin/Auth";
 import { db, errorMessage } from "../../lib/supabase";
 import type { ClubEvent } from "../../types/domain";
 
-export function DuplicateEventButton({ event }: { event: ClubEvent }) {
+export function DuplicateEventButton({
+  event,
+  disabled = false,
+}: {
+  event: Pick<ClubEvent, "id">;
+  disabled?: boolean;
+}) {
+  const active = useAdminLifetime();
   const cache = useQueryClient();
   const { session } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -17,11 +24,11 @@ export function DuplicateEventButton({ event }: { event: ClubEvent }) {
     <div className="duplicate-event">
       <button
         type="button"
-        className="secondary"
-        disabled={busy}
+        className={disabled ? "secondary permission-muted" : "secondary"}
+        disabled={disabled || busy}
         aria-busy={busy}
         onClick={async () => {
-          if (inFlight.current) return;
+          if (disabled || inFlight.current) return;
           inFlight.current = true;
           setBusy(true);
           setError("");
@@ -35,6 +42,7 @@ export function DuplicateEventButton({ event }: { event: ClubEvent }) {
               p_source_id: event.id,
               p_copy_id: request.current,
             });
+            if (!active.current) return;
             if (failure) {
               if (failure.code === "PGRST202")
                 throw Error("Chức năng nhân bản chưa được bật trên máy chủ.");

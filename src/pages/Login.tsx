@@ -1,6 +1,7 @@
 import { useState } from "react";
 import "../styles/admin.css";
-import { useNavigate } from "react-router-dom";
+import { adminReturnPath } from "../features/admin/permissions";
+import { useLocation, useNavigate } from "react-router-dom";
 import { db, errorMessage, configured } from "../lib/supabase";
 import { PaperArt } from "../components/PaperArt";
 export default function Login() {
@@ -9,6 +10,7 @@ export default function Login() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
+  const { state } = useLocation();
   return (
     <div className="login-layout">
       <div className="login-art">
@@ -29,7 +31,7 @@ export default function Login() {
                 password,
               });
               if (error) throw error;
-              navigate("/admin/", { replace: true });
+              navigate(adminReturnPath(state?.from), { replace: true });
             } catch (err) {
               setError(errorMessage(err));
             } finally {

@@ -17,18 +17,37 @@ import { ErrorState, Loading } from "../components/Feedback";
 import { EventFilters } from "../components/EventFilters";
 import { EventSearch } from "../components/EventSearch";
 import { Confirm } from "../components/Confirm";
-import type { ClubEvent } from "../types/domain";
+import { useAdminLifetime, useAdminRole } from "../features/admin/Auth";
+import { allowed } from "../features/admin/permissions";
+import {
+  staffEvents,
+  type DashboardEvent,
+} from "../features/events/staffEvents";
+import { attendanceMethods } from "../features/attendance/model";
 import { Plus, ArrowUpRight, CalendarDays, SearchX } from "lucide-react";
 import { useClock } from "../hooks/useClock";
 import { useEventListFilters } from "../hooks/useEventListFilters";
 import { PublicationSwitch } from "../features/events/PublicationSwitch";
 import { DuplicateEventButton } from "../features/events/DuplicateEventButton";
 import { EventActions } from "../features/events/EventActions";
+const gateLabels = {
+  disabled: "Chưa bật Staff Verified",
+  not_open: "Cổng chưa mở",
+  open: "Đang nhận xác nhận",
+  closed: "Cổng đã đóng",
+};
+
 export default function Dashboard() {
   const now = useClock();
-  const query = useQuery({
-    queryKey: ["events", "admin"],
-    queryFn: () => listEvents(true),
+  const active = useAdminLifetime();
+  const role = useAdminRole();
+  const canEdit = allowed(role, "edit");
+  const query = useQuery<DashboardEvent[]>({
+    queryKey: canEdit ? ["events", "admin"] : ["staff-events"],
+    enabled: canEdit || role === "staff",
+    queryFn: ({ signal }) => (canEdit ? listEvents(true) : staffEvents(signal)),
+    refetchInterval: canEdit ? false : 30_000,
+    retry: false,
   });
   const cache = useQueryClient();
   const {
@@ -42,7 +61,7 @@ export default function Dashboard() {
     setView: setStatus,
     clearFilters,
   } = useEventListFilters();
-  const [deleting, setDeleting] = useState<ClubEvent | null>(null);
+  const [deleting, setDeleting] = useState<DashboardEvent | null>(null);
   const [busy, setBusy] = useState(false);
   const events = query.data ?? [];
   const hasFilters = !!(search || month || year || status);
@@ -81,13 +100,23 @@ export default function Dashboard() {
         <div>
           <h1>Quản lý sự kiện</h1>
           <p className="dashboard-description">
-            Nội dung, thiệp và điểm danh trong một nơi.
+            {role === "staff"
+              ? "Staff chỉ được quét QR sinh viên. Mở Thao tác trên sự kiện để xem lịch và quét tại cổng."
+              : role === "editor"
+                ? "Editor quản lý nội dung và kết quả, không được quét QR sinh viên."
+                : "Nội dung, thiệp và điểm danh trong một nơi."}
           </p>
         </div>
         <div className="actions">
-          <Link className="button" to="/admin/new">
-            <Plus size={18} aria-hidden="true" /> Thêm sự kiện
-          </Link>
+          {canEdit ? (
+            <Link className="button" to="/admin/new">
+              <Plus size={18} aria-hidden="true" /> Thêm sự kiện
+            </Link>
+          ) : (
+            <button type="button" className="permission-muted" disabled>
+              <Plus size={18} aria-hidden="true" /> Thêm sự kiện
+            </button>
+          )}
         </div>
       </div>
       {query.data && !query.error && (
@@ -121,7 +150,11 @@ export default function Dashboard() {
           setMonth={setMonth}
           setYear={setYear}
           showReset={false}
-          years={[...new Set(events.map((e) => eventYear(eventListDate(e))))]
+          years={[
+            ...new Set(
+              events.map(eventListDate).filter(Boolean).map(eventYear),
+            ),
+          ]
             .sort()
             .reverse()}
         />
@@ -143,7 +176,11 @@ export default function Dashboard() {
         </p>
         <p>
           Ngày bắt đầu: mới nhất trước
-          <span className="filter-date-note">Thiệp chúc lọc theo ngày tạo</span>
+          {canEdit && (
+            <span className="filter-date-note">
+              Thiệp chúc lọc theo ngày tạo
+            </span>
+          )}
         </p>
       </div>
       {query.isPending ? (
@@ -156,88 +193,135 @@ export default function Dashboard() {
           <h2>
             {hasFilters
               ? "Không tìm thấy sự kiện"
-              : "Bắt đầu với sự kiện đầu tiên"}
+              : canEdit
+                ? "Bắt đầu với sự kiện đầu tiên"
+                : "Chưa có sự kiện công khai"}
           </h2>
           <p>
             {hasFilters
               ? "Thử tên, mã hoặc thời gian khác."
-              : "Tạo nội dung, chọn người nhận rồi công khai khi đã sẵn sàng."}
+              : canEdit
+                ? "Tạo nội dung, chọn người nhận rồi công khai khi đã sẵn sàng."
+                : "Khi sự kiện được công khai, bạn sẽ thấy lịch xác nhận tại đây."}
           </p>
           {hasFilters ? (
             <button type="button" className="secondary" onClick={clearFilters}>
               Hiện tất cả sự kiện
             </button>
           ) : (
-            <Link className="button" to="/admin/new">
-              Thêm sự kiện đầu tiên
-            </Link>
+            canEdit && (
+              <Link className="button" to="/admin/new">
+                Thêm sự kiện đầu tiên
+              </Link>
+            )
           )}
         </div>
       ) : (
         <div className="admin-list">
-          {filtered.map((event) => (
-            <article
-              className="admin-event"
-              key={event.id}
-              data-event-code={event.code}
-              aria-labelledby={`event-${event.id}`}
-            >
-              <div className="admin-event-content">
-                <div className="admin-event-heading">
-                  <span className="event-type-label">
-                    {typeLabel(event.event_type)}
-                  </span>
-                  {event.duplicated_from_id && (
-                    <span className="event-copy-label">Bản sao</span>
-                  )}
-                  {event.event_type !== "congratulation" &&
-                    event.attendance_config?.enabled && (
-                      <span className="event-attendance-label">
-                        Có điểm danh
-                      </span>
+          {filtered.map((event) => {
+            const methods =
+              "methods" in event
+                ? event.methods
+                : attendanceMethods(event.attendance_config);
+            const editLabel = (
+              <>
+                Chỉnh sửa
+                <span className="edit-invitations-label"> & thiệp</span>{" "}
+                <ArrowUpRight size={16} aria-hidden="true" />
+              </>
+            );
+            return (
+              <article
+                className="admin-event"
+                key={event.id}
+                data-event-code={event.code}
+                aria-labelledby={`event-${event.id}`}
+              >
+                <div className="admin-event-content">
+                  <div className="admin-event-heading">
+                    <span className="event-type-label">
+                      {typeLabel(event.event_type)}
+                    </span>
+                    {event.duplicated_from_id && (
+                      <span className="event-copy-label">Bản sao</span>
                     )}
+                    {event.event_type !== "congratulation" &&
+                      ("staff_state" in event ? (
+                        <span className="event-attendance-label">
+                          {gateLabels[event.staff_state]}
+                        </span>
+                      ) : (
+                        (methods.self_checkin || methods.staff_verified) && (
+                          <span className="event-attendance-label">
+                            Có điểm danh
+                            {methods.staff_verified && " · Staff Verified"}
+                          </span>
+                        )
+                      ))}
+                  </div>
+                  <h2 className="event-title" id={`event-${event.id}`}>
+                    {canEdit ? (
+                      <Link to={`/admin/edit/${event.code}`}>
+                        {event.title}
+                      </Link>
+                    ) : (
+                      event.title
+                    )}
+                  </h2>
+                  <p className="admin-event-date">
+                    <CalendarDays size={16} aria-hidden="true" />
+                    <span>
+                      {!eventListDate(event) ? (
+                        "Chưa có lịch"
+                      ) : (
+                        <>
+                          {event.event_type === "congratulation"
+                            ? "Ngày tạo: "
+                            : !event.starts_at
+                              ? "Chưa có lịch. Ngày tạo: "
+                              : ""}
+                          <time dateTime={eventListDate(event)}>
+                            {formatDate(eventListDate(event))}
+                          </time>
+                        </>
+                      )}
+                    </span>
+                  </p>
+                  <p className="event-code">{event.code}</p>
                 </div>
-                <h2 className="event-title" id={`event-${event.id}`}>
-                  <Link to={`/admin/edit/${event.code}`}>{event.title}</Link>
-                </h2>
-                <p className="admin-event-date">
-                  <CalendarDays size={16} aria-hidden="true" />
-                  <span>
-                    {event.event_type === "congratulation"
-                      ? "Ngày tạo: "
-                      : !event.starts_at
-                        ? "Chưa có lịch. Ngày tạo: "
-                        : ""}
-                    <time dateTime={eventListDate(event)}>
-                      {formatDate(eventListDate(event))}
-                    </time>
-                  </span>
-                </p>
-                <p className="event-code">{event.code}</p>
-              </div>
-              <div className="admin-event-controls">
-                <PublicationSwitch event={event} />
-                <div className="admin-event-actions">
-                  <Link
-                    className="button secondary"
-                    to={`/admin/edit/${event.code}`}
-                  >
-                    Chỉnh sửa
-                    <span className="edit-invitations-label"> & thiệp</span>{" "}
-                    <ArrowUpRight size={16} aria-hidden="true" />
-                  </Link>
-                  <DuplicateEventButton event={event} />
-                  <EventActions
-                    event={event}
-                    onDelete={() => setDeleting(event)}
-                  />
+                <div className="admin-event-controls">
+                  <PublicationSwitch event={event} disabled={!canEdit} />
+                  <div className="admin-event-actions">
+                    {canEdit ? (
+                      <Link
+                        className="button secondary"
+                        to={`/admin/edit/${event.code}`}
+                      >
+                        {editLabel}
+                      </Link>
+                    ) : (
+                      <button
+                        className="secondary permission-muted"
+                        type="button"
+                        disabled
+                      >
+                        {editLabel}
+                      </button>
+                    )}
+                    <DuplicateEventButton event={event} disabled={!canEdit} />
+                    <EventActions
+                      event={event}
+                      methods={methods}
+                      onDelete={canEdit ? () => setDeleting(event) : undefined}
+                    />
+                  </div>
                 </div>
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
-      {deleting && (
+      {canEdit && deleting && (
         <Confirm
           title="Xóa sự kiện?"
           busy={busy}
@@ -246,11 +330,13 @@ export default function Dashboard() {
             setBusy(true);
             try {
               await deleteEvent(deleting.id);
+              if (!active.current) return;
               await cache.invalidateQueries();
+              if (!active.current) return;
               toast.success("Đã xóa sự kiện");
               setDeleting(null);
             } catch (error) {
-              toast.error(errorMessage(error));
+              if (active.current) toast.error(errorMessage(error));
             } finally {
               setBusy(false);
             }

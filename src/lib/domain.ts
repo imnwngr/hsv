@@ -88,25 +88,28 @@ export function orderEvents(events: ClubEvent[], now = Date.now()) {
       a.id.localeCompare(b.id),
   );
 }
-export function orderAdminEvents(events: ClubEvent[]) {
-  const start = (event: ClubEvent) => Date.parse(event.starts_at ?? "") || 0;
+export function orderAdminEvents<
+  T extends Pick<ClubEvent, "id" | "starts_at" | "duplicated_from_id"> &
+    Partial<Pick<ClubEvent, "created_at">>,
+>(events: T[]) {
+  const start = (event: T) => Date.parse(event.starts_at ?? "") || 0;
   const byId = new Map(events.map((event) => [event.id, event]));
-  const children = new Map<string, ClubEvent[]>();
-  const roots: ClubEvent[] = [];
+  const children = new Map<string, T[]>();
+  const roots: T[] = [];
   for (const event of events) {
     const parent = byId.get(event.duplicated_from_id ?? "");
     if (parent && parent.id !== event.id && start(parent) === start(event)) {
       children.set(parent.id, [...(children.get(parent.id) ?? []), event]);
     } else roots.push(event);
   }
-  const created = (a: ClubEvent, b: ClubEvent) =>
-    Date.parse(a.created_at) - Date.parse(b.created_at) ||
+  const created = (a: T, b: T) =>
+    Date.parse(a.created_at ?? "") - Date.parse(b.created_at ?? "") ||
     a.id.localeCompare(b.id);
   roots.sort((a, b) => start(b) - start(a) || created(b, a));
   for (const siblings of children.values()) siblings.sort(created);
-  const ordered: ClubEvent[] = [];
+  const ordered: T[] = [];
   const seen = new Set<string>();
-  const visit = (event: ClubEvent) => {
+  const visit = (event: T) => {
     if (seen.has(event.id)) return;
     seen.add(event.id);
     for (const child of children.get(event.id) ?? []) visit(child);
@@ -117,24 +120,25 @@ export function orderAdminEvents(events: ClubEvent[]) {
   events.forEach(visit);
   return ordered;
 }
-export function filterEvents(
-  events: ClubEvent[],
-  month: string,
-  year: string,
-  search = "",
-) {
+export function filterEvents<
+  T extends Pick<ClubEvent, "title" | "code" | "event_type" | "starts_at"> &
+    Partial<Pick<ClubEvent, "created_at">>,
+>(events: T[], month: string, year: string, search = "") {
   return events.filter((e) => {
+    const date = eventListDate(e);
+    const matches = slug(`${e.title} ${e.code}`).includes(slug(search));
+    if (!month && !year) return matches;
+    if (!date || !matches) return false;
     const parts = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Ho_Chi_Minh",
       month: "2-digit",
       year: "numeric",
-    }).formatToParts(new Date(eventListDate(e)));
+    }).formatToParts(new Date(date));
     return (
       (!month ||
         Number(parts.find((p) => p.type === "month")!.value) ===
           Number(month)) &&
-      (!year || parts.find((p) => p.type === "year")!.value === year) &&
-      slug(`${e.title} ${e.code}`).includes(slug(search))
+      (!year || parts.find((p) => p.type === "year")!.value === year)
     );
   });
 }
@@ -181,11 +185,12 @@ export const cardSegment = (type?: EventType) =>
 export const eventPath = (code: string, type?: EventType, alias?: string) =>
   `/${cardSegment(type)}/${encodeURIComponent(code)}${alias ? `/${encodeURIComponent(alias)}` : ""}`;
 export const eventListDate = (
-  event: Pick<ClubEvent, "event_type" | "starts_at" | "created_at">,
+  event: Pick<ClubEvent, "event_type" | "starts_at"> &
+    Partial<Pick<ClubEvent, "created_at">>,
 ) =>
   event.event_type === "congratulation"
-    ? event.created_at
-    : event.starts_at || event.created_at;
+    ? event.created_at || ""
+    : event.starts_at || event.created_at || "";
 export function invitationUrl(code: string, alias?: string, type?: EventType) {
   return `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, "")}${eventPath(code, type, alias)}`;
 }

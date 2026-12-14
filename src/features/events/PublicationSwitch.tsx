@@ -1,25 +1,39 @@
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useAdminLifetime } from "../admin/Auth";
 import { Switch } from "../../components/Switch";
 import { errorMessage } from "../../lib/supabase";
 import type { ClubEvent } from "../../types/domain";
 import { setEventPublication } from "./api";
 
-export function PublicationSwitch({ event }: { event: ClubEvent }) {
+export function PublicationSwitch({
+  event,
+  disabled = false,
+}: {
+  event: Pick<ClubEvent, "id" | "code" | "status">;
+  disabled?: boolean;
+}) {
+  const active = useAdminLifetime();
   const cache = useQueryClient();
   const pending = useRef(false);
   const [optimistic, setOptimistic] = useState<boolean | null>(null);
   const [error, setError] = useState("");
   const checked = optimistic ?? event.status === "published";
   return (
-    <div className="publication-control">
+    <div
+      className={
+        disabled
+          ? "publication-control permission-muted"
+          : "publication-control"
+      }
+    >
       <Switch
         checked={checked}
-        disabled={optimistic !== null}
+        disabled={disabled || optimistic !== null}
         label={checked ? "Đã công khai" : "Chưa công khai"}
         onChange={async (value) => {
-          if (pending.current) return;
+          if (disabled || pending.current) return;
           pending.current = true;
           setOptimistic(value);
           setError("");
@@ -28,6 +42,7 @@ export function PublicationSwitch({ event }: { event: ClubEvent }) {
               event.id,
               value ? "published" : "draft",
             );
+            if (!active.current) return;
             cache.setQueryData<ClubEvent[]>(["events", "admin"], (items) =>
               items?.map((item) =>
                 item.id === event.id ? { ...item, ...saved } : item,
@@ -46,7 +61,8 @@ export function PublicationSwitch({ event }: { event: ClubEvent }) {
               queryKey: ["invitation", event.code],
               refetchType: "none",
             });
-            toast.success(value ? "Đã công khai sự kiện" : "Đã ẩn sự kiện");
+            if (active.current)
+              toast.success(value ? "Đã công khai sự kiện" : "Đã ẩn sự kiện");
           } catch (cause) {
             setError(errorMessage(cause));
           } finally {

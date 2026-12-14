@@ -12,22 +12,43 @@ import {
 } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { toast, Toaster } from "sonner";
+import { useAdminRole } from "../features/admin/Auth";
+import { allowed, roleLabels } from "../features/admin/permissions";
 import { db, errorMessage } from "../lib/supabase";
 
 export function AdminShell() {
+  const role = useAdminRole();
+  const canEdit = allowed(role, "edit");
   const drawer = useRef<HTMLDialogElement>(null);
   const { pathname } = useLocation();
-  const current = pathname.includes("/guests")
-    ? "Danh bạ khách mời"
-    : pathname.includes("/roles")
-      ? "Quản lý vai trò"
-      : pathname.includes("/new")
-        ? "Thêm sự kiện"
-        : pathname.includes("/edit/")
-          ? "Chỉnh sửa sự kiện"
-          : pathname.includes("/attendance/")
-            ? "Kết quả điểm danh"
-            : "Sự kiện";
+  const current = /\/attendance\/[^/]+\/scan\/?$/.test(pathname)
+    ? "Quét QR sinh viên"
+    : pathname.includes("/guests")
+      ? "Danh bạ khách mời"
+      : pathname.includes("/roles")
+        ? "Quản lý vai trò"
+        : pathname.includes("/new")
+          ? "Thêm sự kiện"
+          : pathname.includes("/edit/")
+            ? "Chỉnh sửa sự kiện"
+            : pathname.includes("/attendance/")
+              ? "Kết quả điểm danh"
+              : "Sự kiện";
+  function contentLink(to: string, children: React.ReactNode) {
+    return canEdit ? (
+      <NavLink to={to} onClick={() => drawer.current?.close()}>
+        {children}
+      </NavLink>
+    ) : (
+      <button
+        disabled
+        className="permission-muted"
+        title="Bạn không có quyền thực hiện thao tác này"
+      >
+        {children}
+      </button>
+    );
+  }
   function navigation() {
     return (
       <nav className="admin-navigation" aria-label="Quản trị">
@@ -35,14 +56,20 @@ export function AdminShell() {
           <CalendarDays size={19} aria-hidden="true" />
           Sự kiện
         </NavLink>
-        <NavLink to="/admin/guests" onClick={() => drawer.current?.close()}>
-          <Users size={19} aria-hidden="true" />
-          Danh bạ khách mời
-        </NavLink>
-        <NavLink to="/admin/roles" onClick={() => drawer.current?.close()}>
-          <Shield size={19} aria-hidden="true" />
-          Quản lý vai trò
-        </NavLink>
+        {contentLink(
+          "/admin/guests",
+          <>
+            <Users size={19} aria-hidden="true" />
+            Danh bạ khách mời
+          </>,
+        )}
+        {contentLink(
+          "/admin/roles",
+          <>
+            <Shield size={19} aria-hidden="true" />
+            Quản lý vai trò
+          </>,
+        )}
         <button
           className="admin-logout"
           onClick={async () => {
@@ -72,7 +99,9 @@ export function AdminShell() {
       />
       <div className="admin-shell">
         <aside className="admin-sidebar">
-          <p className="section-label">Không gian quản trị</p>
+          <p className="section-label">
+            Không gian quản trị{role && ` · ${roleLabels[role]}`}
+          </p>
           {navigation()}
           <div className="sidebar-foot">
             <span>Sự kiện Hội Sinh viên CTUT</span>

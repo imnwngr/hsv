@@ -118,7 +118,7 @@
   box-shadow: inset 3px 0 var(--brand);
 }
 .admin-navigation a:hover,
-.admin-navigation button:hover {
+.admin-navigation button:enabled:hover {
   color: var(--brand);
   background: var(--surface-muted);
 }
@@ -300,7 +300,7 @@
 .admin-event-actions :is(button, a, summary) {
   font-size: var(--text-caption);
 }
-.admin-event-actions > a {
+.admin-event-actions > :is(a, button) {
   padding-inline: 0.75rem;
 }
 .duplicate-event {
@@ -347,7 +347,7 @@
   inset-inline-end: 0;
   top: calc(100% + 0.5rem);
   width: 230px;
-  max-width: 70vw;
+  max-width: calc(100vw - 2 * var(--gutter));
   padding: 0.375rem;
   display: grid;
   border: 1px solid var(--border-strong);
@@ -355,7 +355,15 @@
   background: var(--surface-raised);
   box-shadow: var(--shadow-paper);
 }
+.event-actions-panel small {
+  display: block;
+  padding: 0.5rem 0.75rem;
+  color: var(--muted);
+  font-size: var(--text-caption);
+}
 .event-actions-panel :is(button, a) {
+  font-weight: 500;
+  text-align: left;
   display: flex;
   align-items: center;
   justify-content: start;
@@ -368,7 +376,7 @@
   color: var(--brand);
   text-decoration: none;
 }
-.event-actions-panel :is(button, a):hover {
+.event-actions-panel :is(button:enabled, a):hover {
   color: var(--brand);
   background: var(--selected);
 }
@@ -378,7 +386,7 @@
   border-top: 1px solid var(--border);
   border-radius: 0;
 }
-.event-actions-panel .danger-text:hover {
+.event-actions-panel .danger-text:enabled:hover {
   background: var(--danger-soft);
   color: var(--danger);
 }
@@ -415,11 +423,11 @@
   .admin-event-actions {
     width: 100%;
   }
-  .admin-event-actions > a {
+  .admin-event-actions > :is(a, button) {
     flex: 1;
     justify-content: center;
   }
-  .admin-event-actions > a svg,
+  .admin-event-actions > :is(a, button) svg,
   .admin-event-actions .edit-invitations-label,
   .event-actions .action-label {
     display: none;
@@ -848,6 +856,7 @@ html:has(.dirty-save-bar) {
 }
 .role-row .role-actions {
   flex: 0 1 auto;
+  flex-wrap: wrap;
   min-width: 0;
   justify-content: flex-end;
   margin: 0;
@@ -986,4 +995,26 @@ html:has(.dirty-save-bar) {
       transform: translateY(100%);
     }
   }
+}
+
+/* Denied actions keep the same label, icon, hit-area and layout. */
+.site-admin button.permission-muted:disabled,
+.site-admin .permission-muted .switch:disabled {
+  opacity: 1;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.site-admin .permission-muted .switch:disabled .switch-track {
+  background: var(--muted);
+}
+.site-admin .admin-navigation button.permission-muted:disabled {
+  color: color-mix(in srgb, var(--muted) 87%, var(--paper));
+  text-align: start;
+}
+.site-admin .section-head button.permission-muted:disabled {
+  background: var(--surface-muted);
+  border-color: var(--border-strong);
+}
+.site-admin .event-actions-panel .danger-text.permission-muted:disabled {
+  color: color-mix(in srgb, var(--danger) 52%, var(--muted));
 }

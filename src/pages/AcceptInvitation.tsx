@@ -48,8 +48,8 @@ export default function AcceptInvitation() {
     >
       <h1>Hoàn tất tài khoản</h1>
       <p>
-        Đặt mật khẩu để đăng nhập quản lý sự kiện. Quyền Editor do Admin cấp
-        được kiểm tra lại khi bạn tiếp tục.
+        Đặt mật khẩu để đăng nhập. Vai trò do Admin cấp được kiểm tra lại khi
+        bạn tiếp tục.
       </p>
       <label>
         Mật khẩu mới

@@ -16,7 +16,8 @@ const RoleDirectory = lazy(() => import("./pages/RoleDirectory"));
 const GuestDirectory = lazy(() => import("./pages/GuestDirectory"));
 const AttendanceDisplay = lazy(() => import("./pages/AttendanceDisplay"));
 const AttendanceResults = lazy(() => import("./pages/AttendanceResults"));
-import { AdminGuard } from "./features/admin/Auth";
+const StaffScanner = lazy(() => import("./features/attendance/StaffScanner"));
+import { AdminGuard, PermissionGuard } from "./features/admin/Auth";
 function Layout() {
   return <SiteLayout />;
 }
@@ -53,61 +54,68 @@ export const router = createBrowserRouter(
         {
           element: <AdminGuard />,
           children: [
+            { path: "admin", element: <Dashboard /> },
             {
-              path: "admin/attendance/:eventCode/display",
-              element: (
-                <Suspense fallback={<Loading />}>
-                  <AttendanceDisplay />
-                </Suspense>
-              ),
+              element: <PermissionGuard action="scan" />,
+              children: [
+                {
+                  path: "admin/attendance/:eventCode/scan",
+                  element: <StaffScanner />,
+                },
+              ],
             },
             {
-              path: "admin/attendance/:eventCode",
-              element: (
-                <Suspense fallback={<Loading />}>
-                  <AttendanceResults />
-                </Suspense>
-              ),
-            },
-            {
-              path: "admin",
-              element: (
-                <Suspense fallback={<Loading />}>
-                  <Dashboard />
-                </Suspense>
-              ),
-            },
-            {
-              path: "admin/new",
-              element: (
-                <Suspense fallback={<Loading />}>
-                  <EventForm />
-                </Suspense>
-              ),
-            },
-            {
-              path: "admin/edit/:eventCode",
-              element: (
-                <Suspense fallback={<Loading />}>
-                  <EventForm />
-                </Suspense>
-              ),
-            },
-            {
-              path: "admin/roles",
-              element: (
-                <Suspense fallback={<Loading />}>
-                  <RoleDirectory />
-                </Suspense>
-              ),
-            },
-            {
-              path: "admin/guests",
-              element: (
-                <Suspense fallback={<Loading />}>
-                  <GuestDirectory />
-                </Suspense>
-              ),
+              element: <PermissionGuard action="edit" />,
+              children: [
+                {
+                  path: "admin/attendance/:eventCode/display",
+                  element: (
+                    <Suspense fallback={<Loading />}>
+                      <AttendanceDisplay />
+                    </Suspense>
+                  ),
+                },
+                {
+                  path: "admin/attendance/:eventCode",
+                  element: (
+                    <Suspense fallback={<Loading />}>
+                      <AttendanceResults />
+                    </Suspense>
+                  ),
+                },
+                {
+                  path: "admin/new",
+                  element: (
+                    <Suspense fallback={<Loading />}>
+                      <EventForm />
+                    </Suspense>
+                  ),
+                },
+                {
+                  path: "admin/edit/:eventCode",
+                  element: (
+                    <Suspense fallback={<Loading />}>
+                      <EventForm />
+                    </Suspense>
+                  ),
+                },
+                {
+                  path: "admin/roles",
+                  element: (
+                    <Suspense fallback={<Loading />}>
+                      <RoleDirectory />
+                    </Suspense>
+                  ),
+                },
+                {
+                  path: "admin/guests",
+                  element: (
+                    <Suspense fallback={<Loading />}>
+                      <GuestDirectory />
+                    </Suspense>
+                  ),
+                },
+              ],
             },
           ],
         },

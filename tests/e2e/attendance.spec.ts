@@ -1,11 +1,15 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdir, readFile } from "node:fs/promises";
-import { designBackend, designEvent } from "./redesign-fixtures";
+import {
+  attendanceCapabilities,
+  designBackend,
+  designEvent,
+} from "./redesign-fixtures";
 import {
   defaultAttendance,
   locationSource,
 } from "../../src/features/attendance/model";
-import { encodeQr } from "../../src/features/attendance/qr";
+import { fixtureCamera, renderFixtureQr } from "./attendance-camera";
 import AxeBuilder from "@axe-core/playwright";
 const token = "HSV1:" + "0123456789abcdef".repeat(4);
 const event = {
@@ -18,12 +22,23 @@ const event = {
 };
 const config = {
   ...defaultAttendance(event.starts_at, event.ends_at, 15),
+  // Legacy enabled Self, no methods or duration_minutes.
+  enabled: true,
   radius_m: 100,
   duration_minutes: undefined,
   latitude: 10,
   longitude: 105,
   pin_confirmed: true,
   pin_source: locationSource(event),
+};
+const selfMethods = { self_checkin: true, staff_verified: false };
+const requiredSelf = {
+  required_methods: selfMethods,
+  required_rounds: [1, 2],
+  staff_verified: false,
+  staff_verified_at: null,
+  staff_verified_by: null,
+  staff_name: null,
 };
 async function fixture(page: Page, admin = false) {
   const { writes } = await designBackend(page, {
@@ -45,11 +60,22 @@ async function fixture(page: Page, admin = false) {
     const path = new URL(route.request().url()).pathname,
       input = route.request().postDataJSON();
     let data: unknown = null;
-    if (path.endsWith("attendance_capabilities"))
-      data = { version: 1, duration_minutes: true };
+    if (path.endsWith("attendance_capabilities")) data = attendanceCapabilities;
+    if (path.endsWith("attendance_requirements"))
+      data = control.record ? selfMethods : null;
+    if (path.endsWith("attendance_pending")) data = [];
+    if (path.endsWith("attendance_history"))
+      data = { edits: [], attempts: [], has_more: false };
     if (path.endsWith("attendance_status"))
       data = {
         eligible: true,
+        version: 2,
+        methods: selfMethods,
+        staff_state: "disabled",
+        staff_verification: null,
+        round_one: config.round_one,
+        round_two: config.round_two,
+        duration_minutes: 15,
         server_time: new Date().toISOString(),
         round: control.active ? control.round : null,
         closes_at: new Date(Date.now() + 800000).toISOString(),
@@ -80,7 +106,14 @@ async function fixture(page: Page, admin = false) {
               control.round === 1 ? "round_one_at" : "round_two_at"
             ]))
       )
-        data = { ok: false };
+        data = {
+          ok: false,
+          error: control.fail
+            ? "invalid_token"
+            : owns
+              ? "duplicate_round"
+              : "invalid_credential",
+        };
       else {
         control.browserId = input.p_browser_id;
         control.secret = input.p_secret;
@@ -94,19 +127,26 @@ async function fixture(page: Page, admin = false) {
           ...control.record,
           [control.round === 1 ? "round_one_at" : "round_two_at"]:
             new Date().toISOString(),
+          ...requiredSelf,
           count: control.record ? 2 : 1,
+          completed_rounds: control.record ? [1, 2] : [control.round],
+          attendance_completed: Boolean(control.record),
+          revision: Number(control.record?.revision ?? 0) + 1,
         };
         data = { ok: true, record: control.record, round: control.round };
         if (control.lost) return route.abort("failed");
       }
     }
     if (path.endsWith("attendance_edit")) {
-      if (control.editFail || !owns) data = { ok: false };
+      if (!owns || control.editFail)
+        data = { ok: false, error: "invalid_credential" };
+      else if (control.record?.student_id !== input.p_student_id)
+        data = { ok: false, error: "student_locked" };
       else {
         control.record = {
           ...control.record,
           full_name: input.p_name,
-          student_id: input.p_student_id,
+          revision: Number(control.record?.revision ?? 0) + 1,
         };
         data = { ok: true, record: control.record };
       }
@@ -115,95 +155,7 @@ async function fixture(page: Page, admin = false) {
       data = control.record ? [{ ...control.record, history: [] }] : [];
     return route.fulfill({ json: data });
   });
-  await page.addInitScript(
-    ({ matrix }) => {
-      const runtime = window as unknown as {
-        qrVisible: boolean;
-        cameraStarts: number;
-        cameraStops: number;
-        geoCalls: number;
-        denyGeo: boolean;
-        geoErrorCode?: 1 | 2 | 3;
-        denyCamera: boolean;
-        cameraError?: string;
-        blockVideoOnce?: boolean;
-      };
-      runtime.qrVisible = false;
-      runtime.cameraStarts = 0;
-      runtime.cameraStops = 0;
-      runtime.geoCalls = 0;
-      const originalPlay = HTMLMediaElement.prototype.play;
-      HTMLMediaElement.prototype.play = function () {
-        if (
-          runtime.blockVideoOnce &&
-          this.getAttribute("aria-label") === "Camera quét QR điểm danh"
-        ) {
-          runtime.blockVideoOnce = false;
-          return Promise.reject(
-            new DOMException("Playback needs a gesture", "NotAllowedError"),
-          );
-        }
-        return originalPlay.call(this);
-      };
-      Object.defineProperty(navigator, "geolocation", {
-        value: {
-          getCurrentPosition: (
-            success: (v: unknown) => void,
-            failure: (v: unknown) => void,
-          ) => {
-            runtime.geoCalls++;
-            if (runtime.denyGeo || runtime.geoErrorCode)
-              failure({ code: runtime.geoErrorCode ?? 1 });
-            else
-              success({
-                coords: { latitude: 10, longitude: 105, accuracy: 5 },
-                timestamp: Date.now(),
-              });
-          },
-        },
-      });
-      Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
-        value: async () => {
-          runtime.cameraStarts++;
-          if (runtime.denyCamera)
-            throw new DOMException("Denied", "NotAllowedError");
-          if (runtime.cameraError)
-            throw new DOMException("Camera unavailable", runtime.cameraError);
-          const canvas = document.createElement("canvas");
-          canvas.width = canvas.height = 410;
-          const ctx = canvas.getContext("2d")!;
-          const paint = () => {
-            ctx.fillStyle = "white";
-            ctx.fillRect(0, 0, 410, 410);
-            ctx.fillStyle = "black";
-            if (runtime.qrVisible) {
-              matrix.forEach((row, y) =>
-                row.forEach((v, x) => {
-                  if (v) ctx.fillRect((x + 4) * 10, (y + 4) * 10, 10, 10);
-                }),
-              );
-            } else {
-              ctx.font = "16px sans-serif";
-              ctx.fillText("Video mô phỏng để kiểm thử", 95, 200);
-            }
-          };
-          paint();
-          const interval = setInterval(paint, 80),
-            stream = canvas.captureStream(15);
-          stream.getTracks().forEach((track) => {
-            const stop = track.stop.bind(track);
-            track.stop = () => {
-              runtime.cameraStops++;
-              clearInterval(interval);
-              stop();
-            };
-          });
-          return stream;
-        },
-      });
-    },
-    { matrix: encodeQr(token) },
-  );
+  await fixtureCamera(page, token);
   return { control, writes };
 }
 const shot = async (page: Page, name: string) => {
@@ -418,9 +370,7 @@ test("lost response recovers own result, reload preserves key, corrections prese
   await openCard(page);
   await prepare(page);
   await page.getByRole("button", { name: "Lấy vị trí và quét QR" }).click();
-  await page.evaluate(
-    () => ((window as unknown as { qrVisible: boolean }).qrVisible = true),
-  );
+  await renderFixtureQr(page);
   await expect(
     page.getByRole("heading", { name: "Đã ghi nhận điểm danh" }),
   ).toBeVisible();
@@ -430,11 +380,17 @@ test("lost response recovers own result, reload preserves key, corrections prese
     await page
       .getByRole("button", { name: "Chỉnh sửa thông tin", exact: true })
       .click();
-    await page.getByLabel("MSSV", { exact: true }).fill(student);
+    const id = page.getByLabel("MSSV", { exact: true });
+    await expect(id).toHaveJSProperty("readOnly", true);
+    await expect(id).toHaveValue("TEST001");
+    await page
+      .getByLabel("Họ tên", { exact: true })
+      .fill("Sinh viên " + student);
     await page.getByRole("button", { name: "Lưu thông tin" }).click();
     await expect(page.getByRole("dialog")).toContainText(student);
   }
   expect(control.record?.id).toBe(before.id);
+  expect(control.record?.student_id).toBe(before.student_id);
   expect(control.record?.round_one_at).toBe(before.round_one_at);
   expect(control.writes).toBe(1);
   const key = await page.evaluate(
@@ -507,11 +463,9 @@ for (const width of [320, 390, 768, 1440])
     ).toBeVisible();
     await shot(page, `scan-${width}`);
     control.fail = true;
-    await page.evaluate(
-      () => ((window as unknown as { qrVisible: boolean }).qrVisible = true),
-    );
+    await renderFixtureQr(page);
     await expect(page.getByRole("alert")).toContainText(
-      "Không thể ghi nhận điểm danh.",
+      "Mã QR không hợp lệ. Vui lòng kiểm tra và quét lại.",
     );
     await shot(page, `failure-${width}`);
     control.fail = false;
@@ -524,14 +478,21 @@ for (const width of [320, 390, 768, 1440])
     await page
       .getByRole("button", { name: "Chỉnh sửa thông tin", exact: true })
       .click();
-    await page.getByLabel("MSSV", { exact: true }).fill("NEW001");
+    await expect(page.getByLabel("MSSV", { exact: true })).toHaveJSProperty(
+      "readOnly",
+      true,
+    );
+    await page.getByLabel("Họ tên", { exact: true }).fill("Tên đang sửa");
     control.editFail = true;
     await page.getByRole("button", { name: "Lưu thông tin" }).click();
     await expect(page.getByRole("alert")).toContainText(
-      "Không thể cập nhật thông tin.",
+      "Không xác minh được hồ sơ. Hãy mở lại trên trình duyệt đã dùng.",
     );
     await expect(page.getByLabel("MSSV", { exact: true })).toHaveValue(
-      "NEW001",
+      "TEST001",
+    );
+    await expect(page.getByLabel("Họ tên", { exact: true })).toHaveValue(
+      "Tên đang sửa",
     );
     await shot(page, `edit-${width}`);
     await page.getByRole("button", { name: "Đóng điểm danh" }).click();
@@ -747,9 +708,7 @@ test("second round checks server state on return, takes a new location and prese
   await openCard(page);
   await prepare(page);
   await page.getByRole("button", { name: "Lấy vị trí và quét QR" }).click();
-  await page.evaluate(
-    () => ((window as unknown as { qrVisible: boolean }).qrVisible = true),
-  );
+  await renderFixtureQr(page);
   await expect(
     page.getByRole("heading", { name: "Đã ghi nhận điểm danh" }),
   ).toBeVisible();
@@ -789,7 +748,11 @@ test("second round checks server state on return, takes a new location and prese
   await page
     .getByRole("button", { name: "Chỉnh sửa thông tin", exact: true })
     .click();
-  await page.getByLabel("MSSV", { exact: true }).fill("AFTER002");
+  await expect(page.getByLabel("MSSV", { exact: true })).toHaveJSProperty(
+    "readOnly",
+    true,
+  );
+  await page.getByLabel("Họ tên", { exact: true }).fill("Sinh viên AFTER002");
   await page.getByRole("button", { name: "Lưu thông tin" }).click();
   await expect(page.getByRole("dialog")).toContainText("AFTER002");
   expect(control.record?.count).toBe(2);
@@ -823,9 +786,7 @@ test("missing storage fails before permission requests; lost key cannot read the
     .click();
   await prepare(page);
   await page.getByRole("button", { name: "Lấy vị trí và quét QR" }).click();
-  await page.evaluate(
-    () => ((window as unknown as { qrVisible: boolean }).qrVisible = true),
-  );
+  await renderFixtureQr(page);
   await expect(
     page.getByRole("heading", { name: "Đã ghi nhận điểm danh" }),
   ).toBeVisible();
@@ -840,17 +801,15 @@ test("missing storage fails before permission requests; lost key cannot read the
   ).toHaveCount(0);
   await prepare(page);
   await page.getByRole("button", { name: "Lấy vị trí và quét QR" }).click();
-  await page.evaluate(
-    () => ((window as unknown as { qrVisible: boolean }).qrVisible = true),
-  );
+  await renderFixtureQr(page);
   await expect(page.getByRole("alert")).toHaveText(
-    "Không thể ghi nhận điểm danh.",
+    "Không xác minh được hồ sơ. Hãy mở lại trên trình duyệt đã dùng.",
   );
   expect(control.record?.id).toBe(id);
   expect(control.record?.count).toBe(1);
 });
 
-test("staff results refresh the same row and export an importable CSV without browser keys", async ({
+test("Admin results refresh the same row and export an importable CSV without browser keys", async ({
   page,
 }, info) => {
   const { control } = await fixture(page, true);
@@ -862,6 +821,10 @@ test("staff results refresh the same row and export an importable CSV without br
     id: "stable-record",
     event_id: event.id,
     invitation_id: "inv-design-group",
+    ...requiredSelf,
+    completed_rounds: [1],
+    attendance_completed: false,
+    revision: 1,
     full_name: "=FORMULA()",
     student_id: "001234",
     count: 1,
@@ -915,6 +878,7 @@ test("saved pin persists, moving it requires confirmation, and short Maps links 
     return route.fulfill({ json: { latitude: 10.1, longitude: 105.2 } });
   });
   await page.goto("/hsv/admin/edit/design-fixture");
+  await page.getByRole("checkbox", { name: "Self Check-in" }).check();
   await page.getByRole("button", { name: "Chọn ghim điểm danh" }).click();
   await expect(page.getByLabel("Vĩ độ", { exact: true })).toHaveValue("10.1");
   expect(resolves).toBeGreaterThan(0);
@@ -967,7 +931,9 @@ test("attendance uses segmented hours without date inputs and follows event date
   await expect(attendance).toContainText("09:15:30");
   await hour.fill("27");
   await page.getByRole("button", { name: "Lưu sự kiện", exact: true }).click();
-  await expect(attendance.getByRole("alert")).toContainText("Nhập đủ giờ");
+  await expect(
+    attendance.getByRole("alert").filter({ hasText: "Nhập đủ giờ" }),
+  ).toBeVisible();
   expect(writes).toHaveLength(0);
   await page.getByRole("link", { name: "Về danh sách quản trị" }).click();
   await expect(
@@ -1020,10 +986,14 @@ test("new attendance defaults to 50m and ten minutes, custom duration follows Sa
     event: { ...event, attendance_config: null },
   });
   await page.route("**/rest/v1/rpc/attendance_capabilities", (route) =>
-    route.fulfill({ json: { version: 1, duration_minutes: true } }),
+    route.fulfill({ json: attendanceCapabilities }),
   );
   await page.goto("/hsv/admin/edit/design-fixture");
   const section = page.locator("#editor-attendance");
+  await page.getByRole("checkbox", { name: "Self Check-in" }).check();
+  await page.getByRole("button", { name: "Chọn ghim điểm danh" }).click();
+  await page.getByRole("button", { name: "Xác nhận ghim điểm danh" }).click();
+  await page.getByRole("button", { name: "Đóng bản đồ" }).click();
   const duration = page.getByLabel("Thời lượng mỗi đợt (phút)");
   await expect(page.getByLabel("Bán kính (m)")).toHaveValue("50");
   await expect(duration).toHaveValue("10");

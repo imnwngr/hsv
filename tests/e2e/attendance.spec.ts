@@ -590,8 +590,11 @@ test("camera cleanup, permission retry, focus, accessibility and narrow keyboard
   await prepare(page);
   await page.setViewportSize({ width: 320, height: 420 });
   await page.getByLabel("MSSV", { exact: true }).focus();
-  const box = await page.getByRole("dialog").boundingBox();
-  expect(box!.height).toBeLessThanOrEqual(396);
+  const height = await page
+    .getByRole("dialog")
+    .evaluate((el) => el.getBoundingClientRect().height);
+  expect(height).toBeGreaterThan(0);
+  expect(height).toBeLessThanOrEqual(396);
   const axe = await new AxeBuilder({ page })
     .include(".attendance-dialog")
     .analyze();

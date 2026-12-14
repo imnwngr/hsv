@@ -250,7 +250,13 @@ test("C03/Q11 Staff-only: no device permission, official completion, locked MSSV
   }
   await page.setViewportSize({ width: 320, height: 420 });
   await page.getByLabel("MSSV", { exact: true }).focus();
-  expect((await dialog(page).boundingBox())!.height).toBeLessThanOrEqual(396);
+  // During dialog-enter, subtracting two translated CDP coordinates can add
+  // a fraction of a pixel. DOMRect.height measures the CSS box directly.
+  const height = await dialog(page).evaluate(
+    (el) => el.getBoundingClientRect().height,
+  );
+  expect(height).toBeGreaterThan(0);
+  expect(height).toBeLessThanOrEqual(396);
   await evidence(page, info, "keyboard");
   await createQr(page);
   expect(f.record()).toBeNull();

@@ -5,20 +5,29 @@ import { db, errorMessage } from "../lib/supabase";
 import { ErrorState, Loading } from "../components/Feedback";
 import { Confirm } from "../components/Confirm";
 import { accountMessages, accountResultMessage } from "../lib/editorAccounts";
+import { useAdminRole } from "../features/admin/Auth";
+import {
+  allowed,
+  isRole,
+  roleLabels,
+  type Role,
+} from "../features/admin/permissions";
 import { client } from "../lib/queryClient";
 interface Account {
   user_id: string;
   email: string;
-  role: "admin" | "editor";
+  role: Role;
   status: string;
 }
 export default function RoleDirectory() {
+  const admin = allowed(useAdminRole(), "manage");
   const [search, setSearch] = useState(""),
     [filter, setFilter] = useState(""),
     [dialog, setDialog] = useState(false),
     [email, setEmail] = useState(""),
     [busy, setBusy] = useState(false),
     [target, setTarget] = useState<Account | null>(null);
+  const [recovering, setRecovering] = useState(false);
   const [selectedRole, setSelectedRole] = useState<Account["role"]>("editor");
   const [targetRole, setTargetRole] = useState<Account["role"] | null>(null);
   const [feedback, setFeedback] = useState<{
@@ -27,7 +36,14 @@ export default function RoleDirectory() {
     recovery?: boolean;
   } | null>(null);
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
-  const inFlight = useRef(false);
+  const activeRequest = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      activeRequest.current?.abort();
+      activeRequest.current = null;
+    },
+    [],
+  );
   const modal = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = modal.current;
@@ -41,25 +57,21 @@ export default function RoleDirectory() {
   }, [dialog]);
   const directory = useQuery({
     queryKey: ["roles"],
-    queryFn: async () => {
-      const r = await db().rpc("role_directory");
+    queryFn: async ({ signal }) => {
+      const r = await db()
+        .rpc("role_directory")
+        .abortSignal(AbortSignal.any([signal, AbortSignal.timeout(12000)]));
       if (r.error) throw r.error;
       return r.data as Account[];
     },
   });
-  const role = useQuery({
-    queryKey: ["effective-role"],
-    queryFn: async () => {
-      const r = await db().rpc("effective_role");
-      if (r.error) throw r.error;
-      return r.data as string | null;
-    },
-  });
   const recovery = useQuery({
     queryKey: ["account-add-recovery"],
-    enabled: role.data === "admin",
-    queryFn: async () => {
-      const r = await db().rpc("account_add_recovery");
+    enabled: admin,
+    queryFn: async ({ signal }) => {
+      const r = await db()
+        .rpc("account_add_recovery")
+        .abortSignal(AbortSignal.any([signal, AbortSignal.timeout(12000)]));
       if (r.error) throw r.error;
       return r.data as {
         email: string;
@@ -71,7 +83,7 @@ export default function RoleDirectory() {
   });
   const capabilities = useQuery({
     queryKey: ["editor-add-capabilities"],
-    enabled: dialog && role.data === "admin",
+    enabled: admin,
     retry: false,
     queryFn: async ({ signal }) => {
       const r = await db().functions.invoke("manage-editors", {
@@ -84,10 +96,17 @@ export default function RoleDirectory() {
         typeof r.data.invitations_enabled !== "boolean"
       )
         throw Error("Không kiểm tra được trạng thái gửi lời mời.");
-      return { invitationsEnabled: r.data.invitations_enabled as boolean };
+      return {
+        invitationsEnabled: r.data.invitations_enabled as boolean,
+        // This Edge capability checks both the account and attendance RPC versions.
+        staff: r.data.account_roles === true && r.data.staff === true,
+      };
     },
   });
+  const staffReady = capabilities.isSuccess && capabilities.data.staff;
   function openAdd(value = "", requestedRole: Account["role"] = "editor") {
+    if (!admin) return;
+    setRecovering(!!value);
     setEmail(value);
     setSelectedRole(requestedRole);
     setFeedback(null);
@@ -102,11 +121,18 @@ export default function RoleDirectory() {
     role: Account["role"];
     expected_role?: Account["role"];
   }) {
-    if (inFlight.current || role.data !== "admin") return;
-    inFlight.current = true;
+    if (activeRequest.current || !admin) return;
+    if (
+      (body.role === "staff" || body.expected_role === "staff") &&
+      !staffReady
+    ) {
+      setFeedback({ text: accountMessages.backend_not_ready, success: false });
+      return;
+    }
     setBusy(true);
     setFeedback(null);
     const controller = new AbortController();
+    activeRequest.current = controller;
     const timer = window.setTimeout(() => controller.abort(), 35000);
     let failureCode = "outcome_unknown";
     try {
@@ -114,6 +140,7 @@ export default function RoleDirectory() {
         body,
         signal: controller.signal,
       });
+      if (activeRequest.current !== controller) return;
       if (r.error) {
         let message = accountMessages.outcome_unknown;
         if (r.error.context instanceof Response) {
@@ -144,13 +171,14 @@ export default function RoleDirectory() {
       else {
         toast.success(
           body.action === "set_role"
-            ? `Đã đổi vai trò thành ${body.role === "admin" ? "Admin" : "Editor"}`
-            : `Đã thu hồi quyền ${body.role === "admin" ? "Admin" : "Editor"}`,
+            ? `Đã đổi vai trò thành ${roleLabels[body.role]}`
+            : `Đã thu hồi quyền ${roleLabels[body.role]}`,
         );
         setDialog(false);
       }
       setTarget(null);
     } catch (e) {
+      if (activeRequest.current !== controller) return;
       const text = controller.signal.aborted
         ? accountMessages.outcome_unknown
         : errorMessage(e);
@@ -171,20 +199,29 @@ export default function RoleDirectory() {
       else toast.error(text);
     } finally {
       window.clearTimeout(timer);
-      await Promise.allSettled([
-        directory.refetch(),
-        role.refetch(),
-        recovery.refetch(),
-        client.invalidateQueries({ queryKey: ["admin"] }),
-      ]);
-      inFlight.current = false;
-      setBusy(false);
+      if (activeRequest.current === controller) {
+        await client.invalidateQueries({ queryKey: ["admin"] });
+        await Promise.allSettled([
+          client.invalidateQueries({ queryKey: ["roles"] }),
+          client.invalidateQueries({ queryKey: ["account-add-recovery"] }),
+        ]);
+        activeRequest.current = null;
+        setBusy(false);
+      }
     }
   }
-  if (directory.isPending || role.isPending) return <Loading />;
-  if (directory.error || role.error)
-    return <ErrorState error={directory.error || role.error} />;
-  const admin = role.data === "admin";
+  if (directory.isPending) return <Loading />;
+  if (directory.error)
+    return (
+      <ErrorState
+        error={
+          new Error(
+            "Không tải được danh sách tài khoản. Kiểm tra phiên đăng nhập rồi thử lại.",
+          )
+        }
+        retry={() => void directory.refetch()}
+      />
+    );
   const rows = (directory.data ?? []).filter(
     (r) =>
       r.email?.toLowerCase().includes(search.toLowerCase()) &&
@@ -197,12 +234,33 @@ export default function RoleDirectory() {
           <p className="section-label">Tài khoản & quyền truy cập</p>
           <h1>Quản lý vai trò</h1>
         </div>
-        {admin && <button onClick={() => openAdd()}>Thêm tài khoản</button>}
+        <button
+          disabled={!admin}
+          className={!admin ? "permission-muted" : undefined}
+          onClick={admin ? () => openAdd() : undefined}
+        >
+          Thêm tài khoản
+        </button>
       </div>
       <div className="role-summary">
-        Admin quản lý tài khoản và nội dung. Editor quản lý sự kiện, thiệp và
-        danh bạ khách mời.
+        Admin quản lý tài khoản, nội dung và quét tại cổng. Editor quản lý sự
+        kiện, thiệp, khách mời và kết quả điểm danh nhưng không quét tại cổng.
+        Staff chỉ quét QR sinh viên ở các sự kiện đã bật Staff Verified.
       </div>
+      {admin && !capabilities.isPending && !staffReady && (
+        <p className="notice" role="status">
+          Chưa xác minh được hỗ trợ Staff. Cần cập nhật dịch vụ tài khoản và
+          điểm danh trước khi đổi quyền này.{" "}
+          <button
+            type="button"
+            className="secondary"
+            disabled={capabilities.isFetching}
+            onClick={() => void capabilities.refetch()}
+          >
+            Kiểm tra lại
+          </button>
+        </p>
+      )}
       <div className="toolbar">
         <label>
           Tìm email
@@ -219,6 +277,7 @@ export default function RoleDirectory() {
             <option value="">Tất cả</option>
             <option value="admin">Admin</option>
             <option value="editor">Editor</option>
+            <option value="staff">Staff</option>
           </select>
         </label>
       </div>
@@ -233,7 +292,7 @@ export default function RoleDirectory() {
                   <span
                     className={`status ${r.role === "admin" ? "published" : ""}`}
                   >
-                    {r.role === "admin" ? "Admin" : "Editor"}
+                    {roleLabels[r.role]}
                   </span>{" "}
                   ·{" "}
                   {r.status === "invited"
@@ -243,32 +302,54 @@ export default function RoleDirectory() {
                       : "Chưa xác nhận"}
                 </p>
               </div>
-              {admin && (
-                <div className="actions role-actions">
-                  <button
-                    className="secondary"
-                    disabled={busy}
-                    onClick={() => {
-                      setTargetRole(r.role === "admin" ? "editor" : "admin");
-                      setTarget(r);
-                    }}
-                  >
-                    {r.role === "admin"
-                      ? "Hạ thành Editor"
-                      : "Nâng thành Admin"}
-                  </button>
-                  <button
-                    className="secondary"
-                    disabled={busy}
-                    onClick={() => {
-                      setTargetRole(null);
-                      setTarget(r);
-                    }}
-                  >
-                    Thu hồi {r.role === "admin" ? "Admin" : "Editor"}
-                  </button>
-                </div>
-              )}
+              <div className="actions role-actions">
+                {(["admin", "editor", "staff"] as const)
+                  .filter((next) => next !== r.role)
+                  .map((next) => {
+                    const disabled =
+                      !admin ||
+                      (!staffReady && (r.role === "staff" || next === "staff"));
+                    return (
+                      <button
+                        key={next}
+                        className={
+                          disabled ? "secondary permission-muted" : "secondary"
+                        }
+                        disabled={busy || disabled}
+                        onClick={
+                          disabled
+                            ? undefined
+                            : () => {
+                                setTargetRole(next);
+                                setTarget(r);
+                              }
+                        }
+                      >
+                        {next === "admin"
+                          ? "Nâng thành Admin"
+                          : next === "editor" && r.role === "admin"
+                            ? "Hạ thành Editor"
+                            : `Chuyển thành ${roleLabels[next]}`}
+                      </button>
+                    );
+                  })}
+                <button
+                  className={admin ? "secondary" : "secondary permission-muted"}
+                  disabled={
+                    busy || !admin || (r.role === "staff" && !staffReady)
+                  }
+                  onClick={
+                    !admin
+                      ? undefined
+                      : () => {
+                          setTargetRole(null);
+                          setTarget(r);
+                        }
+                  }
+                >
+                  Thu hồi {roleLabels[r.role]}
+                </button>
+              </div>
             </div>
           ))
         ) : (
@@ -295,7 +376,8 @@ export default function RoleDirectory() {
               {recovery.data.map((item) => (
                 <div className="panel role-row" key={item.email}>
                   <div>
-                    <strong>{item.email}</strong>
+                    <strong>{item.email}</strong> ·{" "}
+                    {roleLabels[item.requested_role]}
                     <p>
                       {item.state === "sending" || item.state === "granting"
                         ? "Đang xử lý hoặc chưa nhận được kết quả"
@@ -304,6 +386,11 @@ export default function RoleDirectory() {
                   </div>
                   <button
                     className="secondary"
+                    disabled={
+                      busy ||
+                      !isRole(item.requested_role) ||
+                      (item.requested_role === "staff" && !staffReady)
+                    }
                     onClick={() => openAdd(item.email, item.requested_role)}
                   >
                     Kiểm tra và khôi phục
@@ -376,7 +463,7 @@ export default function RoleDirectory() {
                 required
                 maxLength={254}
                 autoComplete="email"
-                disabled={busy}
+                disabled={busy || recovering || feedback?.recovery}
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
@@ -390,7 +477,7 @@ export default function RoleDirectory() {
               <select
                 id="account-role"
                 value={selectedRole}
-                disabled={busy}
+                disabled={busy || recovering || feedback?.recovery}
                 onChange={(e) => {
                   setSelectedRole(e.target.value as Account["role"]);
                   setFeedback(null);
@@ -399,8 +486,17 @@ export default function RoleDirectory() {
               >
                 <option value="editor">Editor</option>
                 <option value="admin">Admin</option>
+                <option value="staff" disabled={!staffReady}>
+                  Staff
+                </option>
               </select>
             </div>
+            {selectedRole === "staff" && (
+              <p className="notice">
+                Staff được xác nhận tại cổng của tất cả sự kiện bật Staff
+                Verified, không được chỉnh sửa hoặc xem kết quả.
+              </p>
+            )}
             {selectedRole === "admin" && (
               <p className="notice">
                 Admin có thể quản lý tài khoản, thay đổi vai trò và chỉnh sửa
@@ -422,16 +518,22 @@ export default function RoleDirectory() {
               )}
             </div>
             <div className="actions">
-              <button disabled={busy || feedback?.success === true}>
+              <button
+                disabled={
+                  busy ||
+                  feedback?.success === true ||
+                  (selectedRole === "staff" && !staffReady)
+                }
+              >
                 {busy
                   ? "Đang xử lý…"
                   : feedback?.success
-                    ? `Đã có quyền ${selectedRole === "admin" ? "Admin" : "Editor"}`
+                    ? `Đã có quyền ${roleLabels[selectedRole]}`
                     : feedback?.recovery
                       ? "Kiểm tra và khôi phục"
                       : feedback
                         ? "Thử lại"
-                        : `Thêm ${selectedRole === "admin" ? "Admin" : "Editor"}`}
+                        : `Thêm ${roleLabels[selectedRole]}`}
               </button>
               <button
                 type="button"
@@ -449,8 +551,8 @@ export default function RoleDirectory() {
         <Confirm
           title={
             targetRole
-              ? `Đổi vai trò thành ${targetRole === "admin" ? "Admin" : "Editor"}?`
-              : `Thu hồi quyền ${target.role === "admin" ? "Admin" : "Editor"}?`
+              ? `Đổi vai trò thành ${roleLabels[targetRole]}?`
+              : `Thu hồi quyền ${roleLabels[target.role]}?`
           }
           busy={busy}
           onClose={() => setTarget(null)}
@@ -473,9 +575,11 @@ export default function RoleDirectory() {
         >
           {targetRole === "admin"
             ? `Tài khoản ${target.email} sẽ được quản lý tài khoản và nội dung.`
-            : targetRole === "editor"
-              ? `Tài khoản ${target.email} chỉ còn quyền chỉnh sửa nội dung, không được quản lý tài khoản.`
-              : `Tài khoản ${target.email} sẽ mất quyền quản trị nội dung. Tài khoản đăng nhập vẫn được giữ.`}
+            : targetRole === "staff"
+              ? `Tài khoản ${target.email} chỉ được quét QR và xác nhận tại mọi sự kiện bật Staff Verified, không còn quyền quản trị nội dung hay tài khoản.`
+              : targetRole === "editor"
+                ? `Tài khoản ${target.email} được chỉnh sửa nội dung và quản lý kết quả, không được quét tại cổng hay quản lý tài khoản.`
+                : `Tài khoản ${target.email} sẽ mất quyền truy cập không gian quản trị. Tài khoản đăng nhập vẫn được giữ.`}
         </Confirm>
       )}
     </section>

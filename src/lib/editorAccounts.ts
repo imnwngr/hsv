@@ -1,3 +1,4 @@
+import { roleLabels, type Role } from "../features/admin/permissions";
 export const accountMessages: Record<string, string> = {
   session_expired:
     "Phiên đăng nhập đã hết hạn. Đăng nhập lại rồi kiểm tra trạng thái tài khoản.",
@@ -42,10 +43,10 @@ export const accountMessages: Record<string, string> = {
 export function accountResultMessage(
   state: string,
   status?: string,
-  role: "admin" | "editor" = "editor",
+  role: Role = "editor",
 ) {
-  const label = role === "admin" ? "Admin" : "Editor";
-  if (state === "already_editor" || state === "already_admin")
+  const label = roleLabels[role];
+  if (state === `already_${role}`)
     return status === "invited"
       ? `Tài khoản đã có quyền ${label}, đang chờ nhận lời mời. Không gửi thêm email.`
       : status === "unconfirmed"

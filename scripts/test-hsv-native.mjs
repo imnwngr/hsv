@@ -76,7 +76,7 @@ port = 54324
 smtp_port = 54325
 pop3_port = 54326
 [storage]
-enabled = false
+enabled = true
 [auth]
 enabled = true
 site_url = "${origin}/hsv/"

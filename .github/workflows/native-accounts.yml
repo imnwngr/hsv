@@ -21,7 +21,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node scripts/test-hsv-native.mjs prepare
       - name: Start disposable services (no remote project or production secrets)
-        run: npx --yes supabase@3.2.0 start --workdir .local/hsv-v3/native/stack -x studio,realtime,storage-api,imgproxy,postgres-meta,logflare,vector,supavisor > .local/hsv-v3/native/stack.log 2>&1
+        run: npx --yes supabase@3.2.0 start --workdir .local/hsv-v3/native/stack -x studio,realtime,imgproxy,postgres-meta,logflare,vector,supavisor > .local/hsv-v3/native/stack.log 2>&1
       - name: Summarize startup errors without credentials
         if: failure()
         run: node scripts/test-hsv-native.mjs diagnostics

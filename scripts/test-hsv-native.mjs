@@ -163,25 +163,22 @@ verify_jwt = true
     };
     const service = createClient(api, status.SERVICE_ROLE_KEY, options);
     const publicClient = createClient(api, status.ANON_KEY, options);
-    const roles = read("supabase/migrations/202611080001_editor_roles.sql");
-    const roleSchema = roles.slice(
-      roles.indexOf("create table public.editor_users"),
-      roles.indexOf("-- Preserve current function bodies"),
-    );
-    assert.ok(
-      roleSchema.includes("create function public.set_editor_role"),
-      "Historical role source missing",
-    );
-    sql(`create table public.admin_users(user_id uuid primary key references auth.users(id));
-      alter table public.admin_users enable row level security;
-      revoke all on public.admin_users from public,anon,authenticated;
-      create function public.is_admin() returns boolean language sql stable security definer set search_path='' as $$select exists(select 1 from public.admin_users where user_id=(select auth.uid()))$$;
-      revoke all on function public.is_admin() from public; grant execute on function public.is_admin() to authenticated;
-      ${roleSchema}
-      create function public.hsv_v3_capabilities() returns jsonb language sql immutable set search_path='' as $$select '{"version":3}'::jsonb$$;
-      ${read("supabase/migrations/202611200002_editor_add_operations.sql")}
-      ${read("supabase/releases/role-management/01-account-roles.sql")}
-      notify pgrst,'reload schema';`);
+    // This is the isolated stack from prepare, never a linked Supabase project.
+    // Restore the real, schema-only predecessor (it refuses an existing app),
+    // then install the same role, Self and Staff release used by production.
+    for (const file of [
+      "hsv3-before-hsv4/restore-app-schema.sql",
+      "hsv4/01-attendance.sql",
+      "hsv4/02-attendance-duration.sql",
+      "hsv4/03-duplicate-event.sql",
+      "role-management/01-account-roles.sql",
+      "attendance-v2/01-roles.sql",
+      "attendance-v2/02-core.sql",
+      "attendance-v2/03-staff.sql",
+      "attendance-v2/04-admin.sql",
+    ])
+      sql(read("supabase/releases/" + file));
+    sql("notify pgrst,'reload schema';");
     const password = randomUUID() + "Aa1!";
     const create = async (email) => {
       const result = await service.auth.admin.createUser({
@@ -197,7 +194,7 @@ verify_jwt = true
     };
     const admin = await create("admin@fixture.invalid");
     const existing = await create("existing@fixture.invalid");
-    sql(`insert into public.admin_users values('${admin.id}');`);
+    sql(`insert into public.admin_users(user_id) values('${admin.id}');`);
     const session = await publicClient.auth.signInWithPassword({
       email: admin.email,
       password,
@@ -343,6 +340,7 @@ verify_jwt = true
     assert.deepEqual((await request(capability)).body, {
       ok: true,
       account_roles: true,
+      staff: true,
       invitations_enabled: true,
     });
     assert.equal(
@@ -511,7 +509,7 @@ verify_jwt = true
     ).toBeVisible();
     await expect(
       recipient.getByRole("button", { name: "Thêm tài khoản", exact: true }),
-    ).toHaveCount(0);
+    ).toBeDisabled();
     await recipient.screenshot({
       path: path.join(root, "native-accepted-editor.png"),
     });
@@ -527,6 +525,120 @@ verify_jwt = true
     assert.equal((await editor.rpc("effective_role")).data, "editor");
     passed(
       "Email accept at /hsv/auth/accept, password, Editor access and fresh sign-in",
+    );
+    const existingStaff = await create("existing-staff@fixture.invalid");
+    const assignStaff = { ...add(existingStaff.email), role: "staff" };
+    assert.equal((await request(assignStaff)).body.state, "granted");
+    assert.equal((await request(assignStaff)).body.state, "already_staff");
+    assert.equal((await messages(existingStaff.email)).length, 0);
+    const inviteStaff = { ...add("staff@fixture.invalid"), role: "staff" };
+    assert.equal((await request(inviteStaff)).body.role, "staff");
+    const gateLink = await invitationUrl(inviteStaff.email);
+    assert.equal((await request(inviteStaff)).body.state, "already_staff");
+    assert.equal((await messages(inviteStaff.email)).length, 1);
+    const staffContext = await browser.newContext();
+    const staffPage = await staffContext.newPage();
+    await staffPage.goto(gateLink);
+    await expect(
+      staffPage.getByRole("heading", { name: "Hoàn tất tài khoản" }),
+    ).toBeVisible();
+    await staffPage.getByLabel("Mật khẩu mới", { exact: true }).fill(password);
+    await staffPage
+      .getByRole("button", { name: "Lưu mật khẩu và tiếp tục" })
+      .click();
+    await expect(staffPage).toHaveURL(/\/admin\/$/);
+    await expect(
+      staffPage.getByRole("button", { name: "Thêm sự kiện" }),
+    ).toBeDisabled();
+    const staff = createClient(api, status.ANON_KEY, options);
+    const acceptedStaff = await staff.auth.signInWithPassword({
+      email: inviteStaff.email,
+      password,
+    });
+    assert.ok(
+      !acceptedStaff.error && acceptedStaff.data.session,
+      "Staff fresh sign-in",
+    );
+    assert.equal((await staff.rpc("effective_role")).data, "staff");
+    assert.equal((await staff.rpc("can_staff_verify")).data, true);
+    assert.equal((await staff.rpc("can_edit_content")).data, false);
+    assert.equal((await editor.rpc("can_staff_verify")).data, false);
+    assert.equal(
+      (
+        await request(
+          add("not-allowed@fixture.invalid"),
+          acceptedStaff.data.session.access_token,
+        )
+      ).status,
+      403,
+    );
+    passed(
+      "Existing and invited Staff: retry, one local email, acceptance, login and isolated role",
+    );
+
+    // Exercise PostgREST with fresh, distinct Auth clients, not browser interception.
+    const alias = "nhom-native",
+      code = "native-gate",
+      group = randomUUID();
+    sql(`set "request.jwt.claim.sub"='${admin.id}';
+      insert into public.guests(id,name,kind,primary_alias)
+        values('${group}','Nhóm kiểm thử','group','${alias}');
+      select public.save_event(jsonb_build_object('code','${code}','title','Native gate',
+        'starts_at',clock_timestamp()-interval '1 hour','ends_at',clock_timestamp()+interval '1 hour',
+        'status','draft','location_method','url','maps_url','https://www.google.com/maps?q=10,105'),
+        array['${group}']::uuid[]);
+      update public.events set status='published',attendance_config=jsonb_build_object(
+        'enabled',true,'methods','{"self_checkin":false,"staff_verified":true}'::jsonb,
+        'staff_verification',jsonb_build_object('starts_at',clock_timestamp()-interval '1 hour',
+          'ends_at',clock_timestamp()+interval '1 hour')) where code='${code}';`);
+    const student = createClient(api, status.ANON_KEY, options);
+    const proof = {
+      p_code: code,
+      p_alias: alias,
+      p_browser_id: randomUUID(),
+      p_secret: (randomUUID() + randomUUID()).replaceAll("-", ""),
+    };
+    const issued = await student.rpc("attendance_request_staff_qr", {
+      ...proof,
+      p_name: "Sinh viên giả",
+      p_student_id: "001234",
+    });
+    assert.ok(issued.data?.ok && issued.data.token, "Personal issuance");
+    const qrInput = { p_code: code, p_token: issued.data.token };
+    assert.equal(
+      (await editor.rpc("attendance_staff_preview", qrInput)).data?.error,
+      "permission_denied",
+    );
+    const preview = await staff.rpc("attendance_staff_preview", qrInput);
+    assert.equal(preview.data?.student_id, "001234");
+    const receipt = {
+      ...qrInput,
+      p_pending_id: preview.data.pending_id,
+      p_revision: preview.data.revision,
+      p_preview_id: preview.data.preview_id,
+      p_operation_id: randomUUID(),
+    };
+    assert.equal(
+      (await staff.rpc("attendance_staff_confirm", receipt)).data?.replayed,
+      false,
+    );
+    assert.equal(
+      (await staff.rpc("attendance_staff_confirm", receipt)).data?.replayed,
+      true,
+    );
+    const saved = await student.rpc("attendance_staff_status", proof);
+    assert.equal(saved.data?.record?.attendance_completed, true);
+    assert.equal(saved.data?.record?.count, 0);
+    assert.equal(saved.data?.record?.staff_verified_by, undefined);
+    const results = { p_code: code };
+    assert.ok((await staff.rpc("attendance_results", results)).error);
+    assert.equal(
+      (await editor.rpc("attendance_results", results)).data?.length,
+      1,
+    );
+    await staffContext.close();
+    passed(
+      "Native PostgREST: student issuance, Editor denial, Staff confirm/replay and Results boundary",
     );
     const reusedContext = await browser.newContext();
     const reused = await reusedContext.newPage();
@@ -691,7 +803,7 @@ verify_jwt = true
       JSON.stringify(
         {
           scope:
-            "Disposable local Supabase in CI; synthetic account schema, native Auth/Edge/PostgREST/SMTP and browser; no production access",
+            "Disposable local Supabase in CI; schema-only HSV + Attendance 2.0, native Auth/Edge/PostgREST/SMTP and browser; no production access",
           productionChanged: false,
           externalEmails: 0,
           passed: checks,

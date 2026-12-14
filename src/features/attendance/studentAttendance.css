@@ -1,0 +1,58 @@
+.student-gate {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.student-gate-hours,
+.student-overall {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  padding: 0.75rem 1rem;
+}
+.student-gate-hours span,
+.student-progress small {
+  display: block;
+  margin-block-start: 0.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.student-gate-qr {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.student-gate-qr svg {
+  display: block;
+  width: min(100%, 18rem);
+  height: auto;
+  margin-inline: auto;
+  background: var(--qr-paper);
+  color: var(--qr-ink);
+}
+.student-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+.student-progress {
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+.student-progress li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding-block: 0.625rem;
+}
+.student-progress li + li {
+  border-top: 1px solid var(--border);
+}
+.student-progress [data-done="true"] > span {
+  color: var(--brand);
+  font-weight: 700;
+}
+.attendance-dialog input[readonly] {
+  background-color: var(--surface-muted);
+}
+.attendance-dialog :is(.student-progress, .field-error, .field-hint) {
+  overflow-wrap: anywhere;
+}

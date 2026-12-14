@@ -1,20 +1,30 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { ClubEvent } from "../../types/domain";
 import {
+  attendanceErrorMessage,
+  attendanceFailureCode,
   attendanceStatus,
   browserKey,
   editAttendance,
   ownAttendance,
   submitAttendance,
 } from "./api";
+import { AttendanceFailure } from "./attendanceErrors";
+import { roundDone } from "./attendanceProgress";
 import {
   personalInfoSchema,
-  validPosition,
+  positionIssue,
   type AttendanceRecord,
-  type AttendanceStatus,
   type PositionFix,
 } from "./model";
+import { qrPurpose } from "./qr";
+import { useAttendanceSession } from "./useAttendanceSession";
+import StudentGate from "./StudentGate";
+import { LockedStudentHint, StudentResult } from "./StudentResult";
+import AttendancePermissionHelp from "./AttendancePermissionHelp";
 import "../../styles/attendance.css";
+import "./studentAttendance.css";
+
 const QrScanner = lazy(() => import("./QrScanner"));
 type Phase =
   | "notice"
@@ -25,32 +35,42 @@ type Phase =
   | "success"
   | "edit"
   | "failure";
-const displayTime = (time: string) =>
-  new Intl.DateTimeFormat("vi-VN", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    dateStyle: "short",
-    timeStyle: "medium",
-    hourCycle: "h23",
-  }).format(new Date(time));
-export default function AttendanceCard({
-  event,
-  alias,
-}: {
-  event: ClubEvent;
-  alias: string;
-}) {
+type Props = { event: ClubEvent; alias: string };
+
+export default function AttendanceCard({ event, alias }: Props) {
+  if (event.event_type === "congratulation") return null;
+  return (
+    <AttendanceSession
+      key={JSON.stringify([event.id, event.code, alias])}
+      event={event}
+      alias={alias}
+    />
+  );
+}
+
+function AttendanceSession({ event, alias }: Props) {
+  const {
+    open,
+    setOpen,
+    record,
+    applyRecord,
+    refreshOwner,
+    status,
+    round,
+    offline,
+    statusError,
+    ownerError,
+    needsGate,
+    unsupported,
+    version,
+  } = useAttendanceSession(event, alias);
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const seen = useRef(new Set<string>());
-  const request = useRef(false),
-    mounted = useRef(true);
-  const [status, setStatus] = useState<AttendanceStatus | null>(null);
-  const [offline, setOffline] = useState(false);
-  const [open, setOpen] = useState(false);
+  const request = useRef(false);
+  const mounted = useRef(true);
   const [phase, setPhase] = useState<Phase>("notice");
-  const [record, setRecord] = useState<AttendanceRecord | null>(null);
-  const [name, setName] = useState(""),
-    [student, setStudent] = useState("");
+  const [name, setName] = useState("");
+  const [student, setStudent] = useState("");
   const [error, setError] = useState("");
   const [permissionHelp, setPermissionHelp] = useState<
     "location" | "camera" | null
@@ -61,88 +81,25 @@ export default function AttendanceCard({
   const [starting, setStarting] = useState(false);
   const fixingRound = useRef<1 | 2 | null>(null);
   const generation = useRef(0);
-  const applyRecord = (value: AttendanceRecord) => {
-    setRecord(value);
-    setName(value.full_name);
-    setStudent(value.student_id);
+  const complete = (value: AttendanceRecord, current: 1 | 2 | null = null) => {
+    if (value.event_id !== event.id) {
+      setError(attendanceErrorMessage("invalid_credential"));
+      setPhase("notice");
+      return;
+    }
+    applyRecord(value);
+    setRecordedRound(current);
+    setPhase("success");
+    setError("");
+    setName("");
+    setStudent("");
   };
   useEffect(() => {
     mounted.current = true;
-    let stopped = false,
-      busy = false,
-      expiry = 0;
-    const poll = async () => {
-      if (busy || document.hidden) return;
-      busy = true;
-      try {
-        const started = performance.now();
-        const result = await attendanceStatus(event.code, alias);
-        if (stopped) return;
-        const remaining =
-          Date.parse(result.closes_at ?? "") -
-          Date.parse(result.server_time) -
-          (performance.now() - started);
-        if (result.round && remaining <= 0) result.round = null;
-        setStatus(result);
-        setOffline(false);
-        clearTimeout(expiry);
-        if (result.round && result.closes_at)
-          expiry = window.setTimeout(
-            () =>
-              setStatus((value) => (value ? { ...value, round: null } : null)),
-            Math.max(0, remaining),
-          );
-        if (result.eligible && result.round) {
-          const key = `hsv.attendance.popup.${event.id}.${result.round}`;
-          let shown = seen.current.has(key);
-          try {
-            shown ||= sessionStorage.getItem(key) === "seen";
-          } catch {
-            /* In-memory suppression still works if session storage is unavailable. */
-          }
-          if (!shown) {
-            seen.current.add(key);
-            try {
-              sessionStorage.setItem(key, "seen");
-            } catch {
-              /* No persistent claims are made. */
-            }
-            setOpen(true);
-          }
-        }
-      } catch {
-        if (!stopped) {
-          setStatus(null);
-          setOffline(true);
-        }
-      } finally {
-        busy = false;
-      }
-    };
-    void poll();
-    const interval = setInterval(() => void poll(), 3000);
-    const resume = () => void poll();
-    window.addEventListener("online", resume);
-    document.addEventListener("visibilitychange", resume);
-    void browserKey(event.id)
-      .then((key) => (key ? ownAttendance(event.code, key) : null))
-      .then((r) => {
-        if (!stopped && r) {
-          setRecord(r);
-          setName(r.full_name);
-          setStudent(r.student_id);
-        }
-      })
-      .catch(() => {});
     return () => {
-      stopped = true;
       mounted.current = false;
-      clearInterval(interval);
-      clearTimeout(expiry);
-      window.removeEventListener("online", resume);
-      document.removeEventListener("visibilitychange", resume);
     };
-  }, [event.code, event.id, alias]);
+  }, []);
   useEffect(() => {
     const element = dialog.current;
     if (open && element && !element.open) element.showModal();
@@ -162,78 +119,96 @@ export default function AttendanceCard({
     const timer = window.setTimeout(() => {
       setFix(null);
       setPhase("prepare");
-      setError("Vị trí đã cũ. Lấy vị trí mới rồi quét lại.");
+      setError(attendanceErrorMessage("location_stale"));
     }, 25_000);
     return () => window.clearTimeout(timer);
   }, [phase]);
+
   useEffect(() => {
     if (
       (phase === "scan" || phase === "locating") &&
-      (!status?.round ||
-        offline ||
-        (fixingRound.current !== null && fixingRound.current !== status.round))
+      (!round || fixingRound.current !== round)
     ) {
       generation.current++;
-      setPhase("prepare");
+      setPhase(needsGate ? "notice" : "prepare");
       setFix(null);
       setError(
         offline
           ? "Mất kết nối. Kết nối lại rồi thử tiếp."
-          : "Đợt điểm danh đã đóng hoặc tạm dừng.",
+          : attendanceErrorMessage(
+              needsGate ? "staff_verification_required" : "round_closed",
+            ),
       );
     }
-  }, [status?.round, offline, phase]);
+  }, [round, offline, phase, needsGate]);
   const close = () => {
     generation.current++;
     setOpen(false);
     setFix(null);
     setError("");
     setPermissionHelp(null);
+    setRecordedRound(null);
     setPhase("notice");
     request.current = false;
     dialog.current?.close();
     trigger.current?.focus({ preventScroll: true });
   };
   const start = async () => {
-    if (starting) return;
+    if (starting || !round || needsGate) return;
     const attempt = ++generation.current;
     setError("");
     setStarting(true);
     try {
-      const key = (await browserKey(event.id, true))!;
+      const key = await browserKey(event.id, !record);
+      if (!key) throw new AttendanceFailure("invalid_credential");
       const own = await ownAttendance(event.code, key);
       if (!mounted.current || generation.current !== attempt) return;
-      if (own) applyRecord(own);
+      if ((record && !own) || (own && own.event_id !== event.id))
+        throw new AttendanceFailure("invalid_credential");
+      if (own) {
+        applyRecord(own);
+        if (roundDone(own, round)) {
+          complete(own);
+          return;
+        }
+      }
+      if (status?.methods?.staff_verified && !own?.staff_verified)
+        throw new AttendanceFailure("staff_verification_required");
       setPhase("prepare");
-    } catch {
+    } catch (cause) {
       if (mounted.current && generation.current === attempt)
-        setError(
-          "Không sử dụng được bộ nhớ hoặc không kết nối được máy chủ. Cho phép lưu dữ liệu trong trình duyệt rồi thử lại.",
-        );
+        setError(attendanceErrorMessage(attendanceFailureCode(cause)));
     } finally {
       if (mounted.current) setStarting(false);
     }
   };
   const locate = async () => {
+    if (!round || needsGate || offline) return;
     const parsed = personalInfoSchema.safeParse({
-      full_name: name,
-      student_id: student,
+      full_name: record?.full_name ?? name,
+      student_id: record?.student_id ?? student,
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0].message);
       return;
     }
     const attempt = ++generation.current;
-    fixingRound.current = status?.round ?? null;
-    setName(parsed.data.full_name);
-    setStudent(parsed.data.student_id);
+    fixingRound.current = round;
+    if (!record) {
+      setName(parsed.data.full_name);
+      setStudent(parsed.data.student_id);
+    }
     setError("");
     setPermissionHelp(null);
     setFix(null);
     setPhase("locating");
     try {
+      if (!(await browserKey(event.id)))
+        throw new AttendanceFailure("invalid_credential");
+      if (!mounted.current || generation.current !== attempt) return;
+      if (document.hidden) throw new AttendanceFailure("location_required");
       if (!navigator.geolocation)
-        throw Error("Trình duyệt không hỗ trợ định vị.");
+        throw new AttendanceFailure("location_required");
       const position = await new Promise<GeolocationPosition>(
         (resolve, reject) =>
           navigator.geolocation.getCurrentPosition(resolve, reject, {
@@ -242,36 +217,42 @@ export default function AttendanceCard({
             timeout: 15_000,
           }),
       );
+      if (!mounted.current || generation.current !== attempt) return;
       const current = await attendanceStatus(event.code, alias);
       if (!mounted.current || generation.current !== attempt) return;
-      setStatus(current);
       if (
-        !current.round ||
+        !current?.eligible ||
+        current.round !== round ||
+        current.methods?.self_checkin === false ||
         current.latitude == null ||
         current.longitude == null ||
         !current.radius_m
       )
-        throw Error("Đợt điểm danh chưa mở hoặc đã đóng.");
-      const age = Math.max(0, Date.now() - position.timestamp);
+        throw new AttendanceFailure("round_closed");
+      if (current.methods?.staff_verified && !record?.staff_verified)
+        throw new AttendanceFailure("staff_verification_required");
+      const age = Date.now() - position.timestamp;
+      const serverTime = Date.parse(current.server_time);
+      if (
+        !Number.isFinite(age) ||
+        !Number.isFinite(serverTime) ||
+        age < -5000 ||
+        age > 30_000
+      )
+        throw new AttendanceFailure("location_stale");
       const point = {
         latitude: position.coords.latitude,
         longitude: position.coords.longitude,
         accuracy: position.coords.accuracy,
-        captured_at: new Date(
-          Date.parse(current.server_time) - age,
-        ).toISOString(),
+        captured_at: new Date(serverTime - age).toISOString(),
       };
-      if (
-        !validPosition(
-          point,
-          { latitude: current.latitude, longitude: current.longitude },
-          current.radius_m,
-          Date.parse(current.server_time),
-        )
-      )
-        throw Error(
-          "Vị trí chưa đủ chính xác hoặc ngoài khu vực điểm danh. Đến gần địa điểm, bật vị trí chính xác rồi thử lại.",
-        );
+      const issue = positionIssue(
+        point,
+        { latitude: current.latitude, longitude: current.longitude },
+        current.radius_m,
+        serverTime,
+      );
+      if (issue) throw new AttendanceFailure(issue);
       setFix(point);
       setPhase("scan");
     } catch (cause) {
@@ -289,86 +270,193 @@ export default function AttendanceCard({
             ? "Thiết bị chưa xác định được vị trí. Bật Dịch vụ định vị, đến nơi có tín hiệu tốt rồi thử lại."
             : code === 3
               ? "Lấy vị trí quá 15 giây. Đến nơi có tín hiệu tốt rồi thử lại."
-              : cause instanceof Error
-                ? cause.message
-                : "Không lấy được vị trí. Bật định vị rồi thử lại.",
+              : attendanceErrorMessage(attendanceFailureCode(cause)),
       );
     }
   };
+
+  const readAfterSubmit = async () => {
+    const key = await browserKey(event.id);
+    if (!key) throw new AttendanceFailure("invalid_credential");
+    const own = await ownAttendance(event.code, key);
+    if (!mounted.current || !own) return false;
+    const attemptRound = fixingRound.current;
+    if (attemptRound && roundDone(own, attemptRound)) {
+      complete(own, attemptRound);
+      return true;
+    }
+    applyRecord(own);
+    return false;
+  };
   const submit = async (token: string) => {
-    if (request.current || !fix) return;
+    if (
+      request.current ||
+      !fix ||
+      !round ||
+      round !== fixingRound.current ||
+      needsGate
+    )
+      return;
     request.current = true;
     setPhase("submitting");
     setError("");
-    const round = status?.round;
     try {
+      if (qrPurpose(token) !== "self")
+        throw new AttendanceFailure("wrong_qr_type");
       const key = await browserKey(event.id);
-      if (!key) throw Error();
+      if (!key) throw new AttendanceFailure("invalid_credential");
+      if (!mounted.current) return;
       const result = await submitAttendance(
         event.code,
         alias,
         key,
-        name,
-        student,
+        record?.full_name ?? name,
+        record?.student_id ?? student,
         token,
         fix,
       );
       if (!mounted.current) return;
-      if (!result.ok || !result.record) {
-        setError("Không thể ghi nhận điểm danh.");
+      if (!result?.ok || !result.record) {
+        setError(
+          result?.error
+            ? attendanceErrorMessage(result.error)
+            : "Không thể ghi nhận điểm danh.",
+        );
         setPhase("failure");
         return;
       }
-      applyRecord(result.record);
-      setRecordedRound(result.round ?? null);
-      setPhase("success");
-    } catch {
-      try {
-        const key = await browserKey(event.id),
-          own = key ? await ownAttendance(event.code, key) : null;
-        if (!mounted.current) return;
-        if (
-          own &&
-          (round === 1
-            ? own.round_one_at
-            : round === 2
-              ? own.round_two_at
-              : false)
-        ) {
-          applyRecord(own);
-          setRecordedRound(round ?? null);
-          setPhase("success");
-          return;
+      complete(result.record, result.round ?? null);
+    } catch (cause) {
+      if (!mounted.current) return;
+      const code = attendanceFailureCode(cause);
+      // The write may have succeeded even though its response was lost. Only
+      // the attempted round on this browser's official result counts.
+      if (
+        code === "timeout" ||
+        code === "network_error" ||
+        code === "internal_error"
+      ) {
+        try {
+          if (await readAfterSubmit()) return;
+        } catch {
+          /* A manual retry must re-read before asking for a fresh scan. */
         }
-      } catch {
-        /* The retry action reads the saved result before another submission. */
       }
       if (mounted.current) {
-        setError("Không thể ghi nhận điểm danh.");
+        setError(attendanceErrorMessage(code));
         setPhase("failure");
       }
     } finally {
       request.current = false;
-      setFix(null);
+      if (mounted.current) setFix(null);
     }
   };
-  const busy = phase === "submitting" || editingBusy;
+  const retry = async () => {
+    if (request.current) return;
+    request.current = true;
+    setStarting(true);
+    try {
+      if ((await readAfterSubmit()) || !mounted.current) return;
+      setError("");
+      setPhase(round && !needsGate ? "prepare" : "notice");
+    } catch (cause) {
+      if (mounted.current)
+        setError(attendanceErrorMessage(attendanceFailureCode(cause)));
+    } finally {
+      request.current = false;
+      if (mounted.current) setStarting(false);
+    }
+  };
+  const edit = async () => {
+    if (request.current || !record) return;
+    const parsed = personalInfoSchema.safeParse({
+      full_name: name,
+      student_id: record.student_id,
+    });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0].message);
+      return;
+    }
+    request.current = true;
+    setEditingBusy(true);
+    setError("");
+    try {
+      const key = await browserKey(event.id);
+      if (!key) throw new AttendanceFailure("invalid_credential");
+      if (!mounted.current) return;
+      // Never take the locked MSSV from an editable input.
+      const result = await editAttendance(
+        event.code,
+        key,
+        parsed.data.full_name,
+        record.student_id,
+      );
+      if (!mounted.current) return;
+      if (!result?.ok || !result.record) {
+        setError(
+          result?.error
+            ? attendanceErrorMessage(result.error)
+            : "Không thể cập nhật thông tin.",
+        );
+        if (
+          result?.error === "student_locked" ||
+          result?.error === "stale_record"
+        )
+          refreshOwner();
+        return;
+      }
+      complete(result.record);
+    } catch (cause) {
+      if (mounted.current) {
+        setError(attendanceErrorMessage(attendanceFailureCode(cause)));
+        refreshOwner();
+      }
+    } finally {
+      request.current = false;
+      if (mounted.current) setEditingBusy(false);
+    }
+  };
+  const startEdit = () => {
+    setName(record?.full_name ?? "");
+    setError("");
+    setPermissionHelp(null);
+    setPhase("edit");
+  };
+  const busy = phase === "submitting" || editingBusy || starting;
+  const canStart = !!round && (!record || !roundDone(record, round));
+  const message = error || ownerError || statusError;
+  const startButton = (
+    <button disabled={starting || !canStart} onClick={() => void start()}>
+      {starting ? "Đang kiểm tra liên kết…" : "Bắt đầu điểm danh"}
+    </button>
+  );
+  const privacy = (
+    <p className="field-hint">
+      Họ tên, MSSV, kết quả, địa chỉ IP và thông tin trình duyệt được dùng để
+      đối chiếu tham dự.
+      {status?.methods?.self_checkin !== false &&
+        " Khi tự điểm danh, vị trí và độ chính xác cũng được ghi nhận."}
+    </p>
+  );
+
   return (
     <>
-      {(status?.round || record || offline) && (
+      {(round || needsGate || record || offline || ownerError) && (
         <button
           ref={trigger}
           className="attendance-trigger"
           onClick={() => {
-            setPhase(record && !status?.round ? "success" : "notice");
+            setPhase(record && !round && !needsGate ? "success" : "notice");
             setOpen(true);
           }}
         >
-          {status?.round
-            ? `Điểm danh đợt ${status.round}`
-            : record
-              ? "Kết quả điểm danh"
-              : "Kiểm tra điểm danh"}
+          {needsGate
+            ? "Xác nhận tại cổng"
+            : round
+              ? `Điểm danh đợt ${round}`
+              : record
+                ? "Kết quả điểm danh"
+                : "Kiểm tra điểm danh"}
         </button>
       )}
       <dialog
@@ -384,9 +472,11 @@ export default function AttendanceCard({
           <h2 id="attendance-title" tabIndex={-1}>
             {phase === "edit"
               ? "Chỉnh sửa thông tin"
-              : phase === "success"
+              : phase === "success" && record
                 ? "Đã ghi nhận điểm danh"
-                : "Điểm danh sự kiện"}
+                : needsGate
+                  ? "Xác nhận tại cổng"
+                  : "Điểm danh sự kiện"}
           </h2>
           <button
             type="button"
@@ -398,81 +488,63 @@ export default function AttendanceCard({
             Đóng
           </button>
         </div>
-        {phase === "notice" && (
-          <>
-            <p>
-              {status?.round
-                ? `Đợt ${status.round} đang mở.`
-                : offline
-                  ? "Không có kết nối máy chủ."
-                  : "Hiện chưa có đợt đang mở."}
-            </p>
-            <p>
-              Sau khi điểm danh xong, vui lòng giữ trạng thái web hiện tại để
-              điểm danh cho đợt sau.
-            </p>
-            <p className="field-hint">
-              Dùng cùng trình duyệt và không xóa dữ liệu duyệt web trong thời
-              gian sự kiện. Họ tên, MSSV và kết quả được dùng để đối chiếu tham
-              dự; vị trí chỉ được kiểm tra lúc điểm danh.
-            </p>
-            <button
-              disabled={starting || !status?.round || offline}
-              onClick={() => void start()}
-            >
-              {starting ? "Đang kiểm tra liên kết…" : "Bắt đầu điểm danh"}
-            </button>
-            {record && (
-              <button
-                className="secondary"
-                onClick={() => {
-                  setRecordedRound(null);
-                  setPhase("success");
-                }}
-              >
-                Xem kết quả đã lưu
-              </button>
-            )}
-          </>
-        )}
+        {phase === "notice" &&
+          (unsupported ? (
+            <p role="alert">{attendanceErrorMessage("unsupported_backend")}</p>
+          ) : needsGate && status ? (
+            <>
+              {open && (
+                <StudentGate
+                  key={version}
+                  eventId={event.id}
+                  code={event.code}
+                  alias={alias}
+                  status={status}
+                  offline={offline}
+                  onVerified={(value) => complete(value)}
+                />
+              )}
+              {privacy}
+            </>
+          ) : (
+            <>
+              <p>
+                {round
+                  ? `Đợt ${round} đang mở.`
+                  : offline
+                    ? "Không có kết nối máy chủ."
+                    : "Hiện chưa có đợt đang mở."}
+              </p>
+              {record?.staff_verified && <p>Đã xác nhận tại cổng.</p>}
+              <p>
+                Sau khi điểm danh xong, vui lòng giữ trạng thái web hiện tại để
+                điểm danh cho đợt sau.
+              </p>
+              <p className="field-hint">
+                Dùng cùng trình duyệt và không xóa dữ liệu duyệt web trong thời
+                gian sự kiện. Nếu mất liên kết, hãy quay lại trình duyệt ban đầu
+                hoặc liên hệ Ban Tổ chức.
+              </p>
+              {privacy}
+              <div className="student-gate-actions">
+                {canStart && startButton}
+                {record && (
+                  <button
+                    className="secondary"
+                    onClick={() => complete(record)}
+                  >
+                    Xem kết quả đã lưu
+                  </button>
+                )}
+              </div>
+            </>
+          ))}
         {(phase === "prepare" || phase === "locating" || phase === "edit") && (
           <form
-            onSubmit={async (e) => {
+            onSubmit={(e) => {
               e.preventDefault();
-              if (phase !== "edit") {
-                await locate();
-                return;
-              }
-              const parsed = personalInfoSchema.safeParse({
-                full_name: name,
-                student_id: student,
-              });
-              if (!parsed.success) {
-                setError(parsed.error.issues[0].message);
-                return;
-              }
-              if (request.current) return;
-              request.current = true;
-              setEditingBusy(true);
-              setError("");
-              try {
-                const key = await browserKey(event.id);
-                if (!key) throw Error();
-                const result = await editAttendance(
-                  event.code,
-                  key,
-                  parsed.data.full_name,
-                  parsed.data.student_id,
-                );
-                if (!result.ok || !result.record) throw Error();
-                applyRecord(result.record);
-                setPhase("success");
-              } catch {
-                setError("Không thể cập nhật thông tin.");
-              } finally {
-                request.current = false;
-                setEditingBusy(false);
-              }
+              if (phase === "edit") void edit();
+              else if (phase === "prepare") void locate();
             }}
           >
             <label>
@@ -481,9 +553,13 @@ export default function AttendanceCard({
                 autoComplete="name"
                 name="full_name"
                 maxLength={120}
-                value={name}
+                value={phase === "edit" ? name : (record?.full_name ?? name)}
                 onChange={(e) => setName(e.target.value)}
-                readOnly={phase !== "edit" && !!record}
+                readOnly={
+                  phase === "locating" ||
+                  editingBusy ||
+                  (phase !== "edit" && !!record)
+                }
               />
             </label>
             <label>
@@ -493,17 +569,15 @@ export default function AttendanceCard({
                 autoCapitalize="characters"
                 autoComplete="off"
                 maxLength={30}
-                value={student}
+                value={record?.student_id ?? student}
                 onChange={(e) => setStudent(e.target.value)}
-                readOnly={phase !== "edit" && !!record}
+                readOnly={!!record || phase === "locating" || phase === "edit"}
+                aria-describedby={record ? "student-lock-note" : undefined}
               />
             </label>
-            {phase !== "edit" && record && (
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setPhase("edit")}
-              >
+            {record && <LockedStudentHint />}
+            {phase === "prepare" && record && (
+              <button type="button" className="secondary" onClick={startEdit}>
                 Chỉnh sửa thông tin
               </button>
             )}
@@ -511,7 +585,7 @@ export default function AttendanceCard({
               disabled={
                 editingBusy ||
                 phase === "locating" ||
-                (phase !== "edit" && (!status?.round || offline))
+                (phase === "edit" ? !record : !canStart)
               }
             >
               {phase === "edit"
@@ -528,12 +602,24 @@ export default function AttendanceCard({
                 className="secondary"
                 disabled={editingBusy}
                 onClick={() => {
-                  if (record) applyRecord(record);
+                  setName("");
                   setError("");
-                  setPhase("success");
+                  setPhase(record ? "success" : "notice");
                 }}
               >
                 Hủy chỉnh sửa
+              </button>
+            )}
+            {phase === "prepare" && !canStart && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  setError("");
+                  setPhase("notice");
+                }}
+              >
+                Xem trạng thái điểm danh
               </button>
             )}
           </form>
@@ -554,139 +640,43 @@ export default function AttendanceCard({
         {phase === "submitting" && (
           <p role="status">Máy chủ đang kiểm tra và ghi nhận…</p>
         )}
+
         {phase === "success" && record && (
           <>
-            <dl className="attendance-result">
-              <dt>Họ tên</dt>
-              <dd>{record.full_name}</dd>
-              <dt>MSSV</dt>
-              <dd>{record.student_id}</dd>
-              <dt>Số đợt</dt>
-              <dd>{record.count}/2</dd>
-              {([1, 2] as const).map((r) => {
-                const time =
-                  r === 1 ? record.round_one_at : record.round_two_at;
-                return time ? (
-                  <div className="attendance-result-row" key={r}>
-                    <dt>
-                      Đợt {r}
-                      {recordedRound === r ? " vừa ghi nhận" : ""}
-                    </dt>
-                    <dd>{displayTime(time)}</dd>
-                  </div>
-                ) : null;
-              })}
-            </dl>
-            <button
-              onClick={() => {
-                setError("");
-                setPhase("edit");
-              }}
-            >
-              Chỉnh sửa thông tin
-            </button>
+            <StudentResult
+              record={record}
+              status={status}
+              recordedRound={recordedRound}
+            />
+            <div className="student-gate-actions">
+              {canStart && startButton}
+              <button
+                className={canStart ? "secondary" : undefined}
+                onClick={startEdit}
+              >
+                Chỉnh sửa thông tin
+              </button>
+            </div>
             <p className="field-hint">
-              Giữ dữ liệu trình duyệt để tiếp tục đợt sau. Tải lại trang trong
-              cùng hồ sơ vẫn giữ liên kết.
+              Giữ dữ liệu trình duyệt để xem kết quả và tiếp tục các đợt sau
+              (nếu có).
             </p>
           </>
         )}
-        {error && (
+        {phase === "success" && !record && (
+          <p>{attendanceErrorMessage("invalid_credential")}</p>
+        )}
+        {message && (
           <p className="field-error" role="alert">
-            {error}
+            {message}
           </p>
         )}
-        {error && permissionHelp === "location" && phase === "prepare" && (
-          <details
-            className="attendance-permission-help attendance-location-help"
-            open
-          >
-            <summary>Đã cho phép vị trí nhưng vẫn bị chặn?</summary>
-            <ol>
-              <li>
-                Trên iPhone: mở{" "}
-                <strong>
-                  Cài đặt → Quyền riêng tư &amp; Bảo mật → Dịch vụ định vị
-                </strong>{" "}
-                và bật dịch vụ. Chọn{" "}
-                <strong>Trang web Safari → Khi dùng ứng dụng</strong>, bật{" "}
-                <strong>Vị trí chính xác</strong>.
-              </li>
-              <li>
-                Trong Safari: mở menu trang →{" "}
-                <strong>Cài đặt trang web → Vị trí → Cho phép</strong>. Nếu đang
-                mở thiệp trong ứng dụng khác, mở đường dẫn trực tiếp bằng
-                Safari.
-              </li>
-              <li>
-                Quay lại thiệp và bấm <strong>Lấy vị trí và quét QR</strong>.
-                Với điện thoại khác, kiểm tra cả quyền vị trí của trình duyệt
-                trong cài đặt thiết bị.
-              </li>
-            </ol>
-            <p className="field-hint">
-              Quyền camera không thay thế quyền vị trí. Không cần xóa dữ liệu
-              trình duyệt; dữ liệu này giữ liên kết điểm danh của bạn.
-            </p>
-          </details>
-        )}
-        {error && permissionHelp === "camera" && phase === "prepare" && (
-          <details
-            className="attendance-permission-help attendance-camera-help"
-            open
-          >
-            <summary>Đã cho phép camera nhưng vẫn bị chặn?</summary>
-            <ol>
-              <li>
-                Trong Safari: mở menu trang →{" "}
-                <strong>Cài đặt trang web → Camera → Cho phép</strong>. Nếu mở
-                thiệp trong ứng dụng khác, mở đường dẫn trực tiếp bằng Safari.
-              </li>
-              <li>
-                Trên iPhone: kiểm tra{" "}
-                <strong>Cài đặt → Ứng dụng → Safari → Camera</strong> (iOS cũ:{" "}
-                <strong>Cài đặt → Safari</strong>). Kiểm tra cả giới hạn Camera
-                trong <strong>Thời gian sử dụng</strong> nếu đang bật.
-              </li>
-              <li>
-                Quay lại thiệp và bấm <strong>Lấy vị trí và quét QR</strong>.
-                Với trình duyệt khác, kiểm tra cả quyền camera trong cài đặt
-                thiết bị.
-              </li>
-            </ol>
-            <p className="field-hint">
-              Không cần cấp quyền micro hoặc xóa dữ liệu trình duyệt. Họ tên,
-              MSSV và liên kết điểm danh được giữ để thử lại.
-            </p>
-          </details>
+        {error && permissionHelp && phase === "prepare" && (
+          <AttendancePermissionHelp permission={permissionHelp} />
         )}
         {phase === "failure" && (
-          <button
-            onClick={async () => {
-              setError("");
-              try {
-                const key = await browserKey(event.id),
-                  own = key ? await ownAttendance(event.code, key) : null;
-                if (own) {
-                  applyRecord(own);
-                  if (
-                    status?.round === 1
-                      ? own.round_one_at
-                      : status?.round === 2
-                        ? own.round_two_at
-                        : true
-                  ) {
-                    setPhase("success");
-                    return;
-                  }
-                }
-              } catch {
-                /* Preparation remains available after a transient error. */
-              }
-              setPhase("prepare");
-            }}
-          >
-            Thử lại
+          <button disabled={starting} onClick={() => void retry()}>
+            {starting ? "Đang kiểm tra…" : "Thử lại"}
           </button>
         )}
       </dialog>

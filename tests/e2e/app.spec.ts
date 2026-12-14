@@ -336,16 +336,27 @@ test("ordinary user denied admin, loading and API error states are explicit (moc
   await expect(
     page.getByRole("heading", { name: "Tài khoản chưa có quyền quản trị" }),
   ).toBeVisible();
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   await page.route("**/rest/v1/events?**", async (r) => {
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await pending;
     await r.fulfill({
       status: 400,
       contentType: "application/json",
       body: JSON.stringify({ message: "Dịch vụ tạm gián đoạn" }),
     });
   });
-  await page.goto("/hsv/");
-  await expect(page.getByRole("status")).toHaveText("Đang tải dữ liệu…");
+  try {
+    await page.goto("/hsv/");
+    const listing = page.getByRole("region", { name: "Sự kiện", exact: true });
+    await expect(
+      listing.getByRole("status").filter({ hasText: /^Đang tải dữ liệu…$/ }),
+    ).toBeVisible();
+  } finally {
+    release();
+  }
   await expect(
     page.getByRole("heading", { name: "Không thể tải dữ liệu" }),
   ).toBeVisible();

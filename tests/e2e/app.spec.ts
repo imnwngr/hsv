@@ -1,4 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
+import {
+  attendanceCapabilities,
+  managementCapabilities,
+  roleCapabilities,
+} from "./redesign-fixtures";
+
 const event = {
   id: "event-1",
   code: "102026",
@@ -27,10 +33,10 @@ const guest = {
   primary_alias: "nguyen-hoang-vien",
 };
 const invitation = {
+  ...guest,
   id: "inv-1",
   event_id: event.id,
   guest_id: guest.id,
-  ...guest,
   primary_alias: "nguyen-hoang-vien",
   invitation_aliases: [{ id: "a-1", alias: "nguyen-hoang-vien" }],
 };
@@ -62,7 +68,18 @@ async function backend(page: Page, admin = false) {
     let body: unknown = [];
     if (path.endsWith("/is_admin") || path.endsWith("/can_edit_content"))
       body = admin;
+    else if (path.endsWith("/effective_role")) body = admin ? "admin" : null;
     else if (path.endsWith("/hsv_v3_capabilities")) body = { version: 3 };
+    else if (path.endsWith("/account_role_capabilities"))
+      body = roleCapabilities;
+    else if (path.endsWith("/attendance_capabilities"))
+      body = attendanceCapabilities;
+    else if (path.endsWith("/attendance_requirements")) body = null;
+    else if (
+      path.endsWith("/manage-editors") &&
+      route.request().postDataJSON()?.action === "capabilities"
+    )
+      body = managementCapabilities;
     else if (path.endsWith("/agenda_icon_capabilities"))
       body = [
         "users",
@@ -312,6 +329,9 @@ test("ordinary user denied admin, loading and API error states are explicit (moc
   await page.route("**/rest/v1/rpc/can_edit_content", (r) =>
     r.fulfill({ status: 200, contentType: "application/json", body: "false" }),
   );
+  await page.route("**/rest/v1/rpc/effective_role", (r) =>
+    r.fulfill({ contentType: "application/json", body: "null" }),
+  );
   await page.goto("/hsv/admin/");
   await expect(
     page.getByRole("heading", { name: "Tài khoản chưa có quyền quản trị" }),
@@ -372,6 +392,9 @@ test("login and logout require authentication (mock API)", async ({
   });
   await page.route("**/rest/v1/rpc/can_edit_content", (r) =>
     r.fulfill({ status: 200, contentType: "application/json", body: "true" }),
+  );
+  await page.route("**/rest/v1/rpc/effective_role", (r) =>
+    r.fulfill({ json: "admin" }),
   );
   await page.route("**/auth/v1/token?**", async (r) => {
     await authPending;
@@ -476,7 +499,7 @@ test("expired session with rejected refresh returns to login (mock API)", async 
   ).toBeVisible();
   await expect(page).toHaveURL(/admin\/login/);
 });
-test("v1.1 dirty undo covers fields, switch, guest selection and agenda (mock API)", async ({
+test("v1.1 dirty undo covers fields, attendance checkbox, guest selection and agenda (mock API)", async ({
   page,
 }) => {
   await backend(page, true);
@@ -488,9 +511,10 @@ test("v1.1 dirty undo covers fields, switch, guest selection and agenda (mock AP
   await expect(save).toBeVisible();
   await page.getByLabel("Tên sự kiện *").fill(event.title);
   await expect(save).toHaveCount(0);
-  await page.getByRole("switch").first().click();
+  const attendance = page.getByRole("checkbox", { name: "Self Check-in" });
+  await attendance.check();
   await expect(save).toBeVisible();
-  await page.getByRole("switch").first().click();
+  await attendance.uncheck();
   await expect(save).toHaveCount(0);
   await page
     .getByRole("button", { name: "Bỏ chọn tất cả", exact: true })
@@ -1822,17 +1846,24 @@ for (const role of ["admin", "editor"])
         ).toHaveCount(1);
         await page.getByRole("button", { name: "Thêm tài khoản" }).click();
         await expect(page.getByRole("dialog")).toBeVisible();
-        await expect(
-          page.getByRole("dialog").getByLabel("Vai trò").locator("option"),
-        ).toHaveText(["Editor", "Admin"]);
+        const options = page
+          .getByRole("dialog")
+          .getByLabel("Vai trò")
+          .locator("option");
+        await expect(options).toHaveCount(3);
+        expect((await options.allTextContents()).sort()).toEqual([
+          "Admin",
+          "Editor",
+          "Staff",
+        ]);
         await page.getByRole("button", { name: "Hủy", exact: true }).click();
       } else {
         await expect(
           page.getByRole("button", { name: "Thêm tài khoản" }),
-        ).toHaveCount(0);
+        ).toBeDisabled();
         await expect(
           page.getByRole("button", { name: "Thu hồi Editor" }),
-        ).toHaveCount(0);
+        ).toBeDisabled();
       }
       expect(
         await page.evaluate(
@@ -1875,6 +1906,7 @@ test("role revoke confirms, shows server error and refreshes on success (mock AP
   );
   await page.route("**/functions/v1/manage-editors", (r) => {
     const body = r.request().postDataJSON();
+    if (body.action === "capabilities") return r.fallback();
     expect(body).toEqual({
       action: "revoke",
       user_id: "20000000-0000-4000-8000-000000000002",

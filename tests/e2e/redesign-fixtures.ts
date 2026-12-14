@@ -3,6 +3,26 @@ import { readFile } from "node:fs/promises";
 import type { ClubEvent, Guest } from "../../src/types/domain";
 
 // Fixtures exist only in intercepted browser traffic; none are seeded into Supabase.
+export const attendanceCapabilities = {
+  version: 2,
+  duration_minutes: true,
+  staff_verified: true,
+  student_locked: true,
+  audit: true,
+};
+export const roleCapabilities = {
+  version: 2,
+  staff: true,
+  admin_assignment: true,
+  last_admin_guard: true,
+};
+export const managementCapabilities = {
+  ok: true,
+  account_roles: true,
+  staff: true,
+  invitations_enabled: true,
+};
+
 export const designEvent: ClubEvent = {
   id: "design-event",
   code: "design-fixture",
@@ -148,11 +168,16 @@ export async function designBackend(
       body = admin;
     else if (path.endsWith("/effective_role")) body = admin ? "admin" : null;
     else if (path.endsWith("/hsv_v3_capabilities")) body = { version: 3 };
+    else if (path.endsWith("/account_role_capabilities"))
+      body = roleCapabilities;
+    else if (path.endsWith("/attendance_capabilities"))
+      body = attendanceCapabilities;
+    else if (path.endsWith("/attendance_requirements")) body = null;
     else if (
       path.endsWith("/manage-editors") &&
       request.postDataJSON()?.action === "capabilities"
     )
-      body = { ok: true, invitations_enabled: true };
+      body = managementCapabilities;
     else if (path.endsWith("/role_directory"))
       body = [
         {

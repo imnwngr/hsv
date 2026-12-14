@@ -1,8 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdir } from "node:fs/promises";
-import { designBackend } from "./redesign-fixtures";
-type Role = "admin" | "editor";
+import { designBackend, managementCapabilities } from "./redesign-fixtures";
+type Role = "admin" | "editor" | "staff";
 async function fixture(page: Page, actor: Role = "admin") {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await designBackend(page, { admin: true });
@@ -45,7 +45,7 @@ async function fixture(page: Page, actor: Role = "admin") {
     const body = r.request().postDataJSON();
     if (body.action === "capabilities")
       return r.fulfill({
-        json: { ok: true, account_roles: true, invitations_enabled: true },
+        json: managementCapabilities,
       });
     control.calls.push(body);
     if (control.fail)
@@ -75,16 +75,29 @@ async function fixture(page: Page, actor: Role = "admin") {
     });
   });
   await page.goto("/hsv/admin/roles");
-  await expect(page.getByRole("heading", { name: "Quản lý vai trò" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Quản lý vai trò" }),
+  ).toBeVisible();
   return control;
 }
 const row = (page: Page, email: string) =>
   page
     .locator(".role-row")
     .filter({ has: page.getByText(email, { exact: true }) });
+async function expectReadOnly(page: Page) {
+  const add = page.getByRole("button", { name: "Thêm tài khoản" });
+  await expect(add).toBeVisible();
+  await expect(add).toBeDisabled();
+  const actions = page.locator(".role-actions button");
+  await expect(actions.first()).toBeVisible();
+  for (const button of await actions.all()) await expect(button).toBeDisabled();
+}
 async function shot(page: Page, name: string) {
   await mkdir(".local/account-roles", { recursive: true });
-  await page.screenshot({ path: `.local/account-roles/${name}.png`, animations: "disabled" });
+  await page.screenshot({
+    path: `.local/account-roles/${name}.png`,
+    animations: "disabled",
+  });
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -131,64 +144,66 @@ test("account roles promote and demote, preserve failed confirmation, and refuse
   c.fail = "";
   await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
   await expect(page.getByText("Danh sách chỉ đọc.")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Thêm tài khoản" }),
-  ).toHaveCount(0);
-  await expect(page.locator(".role-actions button")).toHaveCount(0);
+  await expectReadOnly(page);
 });
-test("account roles add Admin immediately, retain selection on retry and recover with original role", async ({
-  page,
-}, info) => {
-  const c = await fixture(page);
-  await page.getByRole("button", { name: "Thêm tài khoản" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog
-    .getByLabel("Email", { exact: true })
-    .fill("new-admin@fixture.invalid");
-  await dialog.getByLabel("Vai trò", { exact: true }).selectOption("admin");
-  c.fail = "grant_failed";
-  await dialog.getByRole("button", { name: "Thêm Admin", exact: true }).click();
-  await expect(dialog.getByText(/Chưa cấp được quyền đã chọn/)).toBeVisible();
-  await expect(dialog.getByLabel("Vai trò", { exact: true })).toHaveValue(
-    "admin",
-  );
-  c.fail = "";
-  await dialog
-    .getByRole("button", { name: "Kiểm tra và khôi phục", exact: true })
-    .click();
-  await expect(dialog.getByText(/Đã cấp quyền Admin/)).toBeVisible();
-  expect(c.calls[0].request_id).toBe(c.calls[1].request_id);
-  expect(c.calls[1].role).toBe("admin");
-  await shot(page, `add-success-${info.project.name}`);
-  await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
-  await expect(row(page, "new-admin@fixture.invalid")).toContainText("Admin");
-  c.recovery = [
-    {
-      email: "pending-admin@fixture.invalid",
-      state: "grant_failed",
-      requested_role: "admin",
-    },
-  ];
-  await page.reload();
-  await page
-    .getByRole("button", { name: "Kiểm tra và khôi phục", exact: true })
-    .click();
-  await expect(dialog.getByLabel("Vai trò", { exact: true })).toHaveValue(
-    "admin",
-  );
-  await expect(dialog.getByLabel("Email", { exact: true })).toHaveValue(
-    "pending-admin@fixture.invalid",
-  );
-});
+for (const [role, label] of [
+  ["admin", "Admin"],
+  ["staff", "Staff"],
+] as const) {
+  test(`account roles add ${label} immediately, retain selection on retry and recover with original role`, async ({
+    page,
+  }, info) => {
+    const c = await fixture(page);
+    await page.getByRole("button", { name: "Thêm tài khoản" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog
+      .getByLabel("Email", { exact: true })
+      .fill(`new-${role}@fixture.invalid`);
+    await dialog.getByLabel("Vai trò", { exact: true }).selectOption(role);
+    c.fail = "grant_failed";
+    await dialog
+      .getByRole("button", { name: `Thêm ${label}`, exact: true })
+      .click();
+    await expect(dialog.getByText(/Chưa cấp được quyền đã chọn/)).toBeVisible();
+    await expect(dialog.getByLabel("Vai trò", { exact: true })).toHaveValue(
+      role,
+    );
+    c.fail = "";
+    await dialog
+      .getByRole("button", { name: "Kiểm tra và khôi phục", exact: true })
+      .click();
+    await expect(dialog.getByText(`Đã cấp quyền ${label}`)).toBeVisible();
+    expect(c.calls[0].request_id).toEqual(expect.any(String));
+    expect(c.calls[0].request_id).toBe(c.calls[1].request_id);
+    expect(c.calls[1].role).toBe(role);
+    await shot(page, `add-${role}-success-${info.project.name}`);
+    await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
+    await expect(row(page, `new-${role}@fixture.invalid`)).toContainText(label);
+    c.recovery = [
+      {
+        email: `pending-${role}@fixture.invalid`,
+        state: "grant_failed",
+        requested_role: role,
+      },
+    ];
+    await page.reload();
+    await page
+      .getByRole("button", { name: "Kiểm tra và khôi phục", exact: true })
+      .click();
+    await expect(dialog.getByLabel("Vai trò", { exact: true })).toHaveValue(
+      role,
+    );
+    await expect(dialog.getByLabel("Email", { exact: true })).toHaveValue(
+      `pending-${role}@fixture.invalid`,
+    );
+  });
+}
 test("account roles Editor remains read-only including its own row", async ({
   page,
 }) => {
   const c = await fixture(page, "editor");
   await expect(page.getByText("Danh sách chỉ đọc.")).toBeVisible();
-  await expect(page.locator(".role-actions button")).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Thêm tài khoản" }),
-  ).toHaveCount(0);
+  await expectReadOnly(page);
   expect(c.calls).toHaveLength(0);
 });
 test("account roles controls and add dialog fit mobile through desktop", async ({

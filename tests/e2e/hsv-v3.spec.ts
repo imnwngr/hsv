@@ -322,7 +322,12 @@ test("v3 disabled email invitation is explained before adding, retries safely, a
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ ok: true, invitations_enabled: false }),
+        body: JSON.stringify({
+          ok: true,
+          account_roles: true,
+          staff: true,
+          invitations_enabled: false,
+        }),
       });
     }
     adds.push(body);
@@ -408,7 +413,12 @@ test("v3 invitation availability failure can be checked again without submitting
       body: JSON.stringify(
         fail
           ? { code: "configuration_missing" }
-          : { ok: true, invitations_enabled: true },
+          : {
+              ok: true,
+              account_roles: true,
+              staff: true,
+              invitations_enabled: true,
+            },
       ),
     });
   });

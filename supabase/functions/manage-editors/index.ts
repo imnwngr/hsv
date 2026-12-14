@@ -3,6 +3,8 @@ import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 declare const Deno: { env: { get(key: string): string | undefined }; serve(handler: (r: Request) => Promise<Response>): void };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const accountRole = (value: unknown) =>
+  value === "admin" || value === "editor" || value === "staff";
 const productionOrigin = "https://imnwngr.github.io";
 const productionRedirect = productionOrigin + "/hsv/auth/accept";
 
@@ -31,10 +33,22 @@ Deno.serve(async request => {
     if (sandbox && (!/^http:\/\/(localhost|127\.0\.0\.1|kong|supabase_kong_[a-z0-9_-]+)(:\d+)?$/.test(url) || origin === productionOrigin)) return reply(503, { code: "sandbox_configuration_invalid" });
     let body: Record<string, unknown>;
     try { body = await request.json(); } catch { return reply(400, { code: "invalid_request" }); }
-    if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some(k => !["action", "email", "role", "user_id", "request_id", "expected_role"].includes(k)) || !["editor", "admin"].includes(String(body.role)) || !["capabilities", "add", "grant", "invite", "revoke", "set_role"].includes(String(body.action))) return reply(400, { code: "invalid_request" });
+    if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some(k => !["action", "email", "role", "user_id", "request_id", "expected_role"].includes(k)) || !accountRole(body.role) || typeof body.action !== "string" || !["capabilities", "add", "grant", "invite", "revoke", "set_role"].includes(body.action)) return reply(400, { code: "invalid_request" });
+    // Only the new Edge + both reviewed SQL capabilities may grant Staff.
+    // Old clients can still manage Admin / Editor during a staged deployment.
+    let staff = false;
+    if (body.action === "capabilities" || body.role === "staff" || body.expected_role === "staff") {
+      const [roles, attendance] = await Promise.all([
+        caller.rpc("account_role_capabilities"),
+        caller.rpc("attendance_capabilities"),
+      ]);
+      staff = !roles.error && !attendance.error && roles.data?.version === 2 &&
+        roles.data?.staff === true && attendance.data?.version === 2 && attendance.data?.staff_verified === true;
+      if (body.action !== "capabilities" && !staff) return reply(503, { code: "backend_not_ready" });
+    }
     if (body.action === "capabilities") {
       if (Object.keys(body).some(k => !["action", "role"].includes(k))) return reply(400, { code: "invalid_request" });
-      return reply(200, { ok: true, account_roles: true, invitations_enabled: mode !== "fixture" && Deno.env.get("HSV_INVITATIONS_ENABLED") === "verified" });
+      return reply(200, { ok: true, account_roles: true, staff, invitations_enabled: mode !== "fixture" && Deno.env.get("HSV_INVITATIONS_ENABLED") === "verified" });
     }
     const service = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(25000) }) } });
     const fixture = Deno.env.get("BOOKCLUB_ROLE_FIXTURE_USER_ID");
@@ -42,7 +56,7 @@ Deno.serve(async request => {
 
     if (body.action === "revoke" || body.action === "set_role") {
       if (typeof body.user_id !== "string" || !uuid.test(body.user_id)) return reply(400, { code: "invalid_account" });
-      if (body.action === "set_role" && !["admin", "editor"].includes(String(body.expected_role))) return reply(400, { code: "invalid_request" });
+      if (body.action === "set_role" && !accountRole(body.expected_role)) return reply(400, { code: "invalid_request" });
       if (mode === "fixture" && body.user_id.toLowerCase() !== fixture?.toLowerCase()) return reply(403, { code: "fixture_only" });
       // Legacy revocations must never remove a target promoted since the page was loaded.
       const legacyRevoke = body.action === "revoke" && body.role === "editor";
@@ -51,6 +65,7 @@ Deno.serve(async request => {
         : await service.rpc("set_account_role", { p_actor: user.data.user.id, p_target: body.user_id, p_role: body.action === "revoke" ? null : body.role, p_expected_role: body.action === "revoke" ? body.role : body.expected_role });
       if (result.error) return reply(result.error.code === "42501" ? 403 : 409, { code: "role_refused" });
       if (!legacyRevoke && !["revoked", "updated", "unchanged"].includes(result.data?.state)) return reply(409, { code: result.data?.state ?? "outcome_unknown" });
+      if (body.action === "set_role" && body.role === "staff" && result.data?.role !== "staff") return reply(409, { code: "role_changed" });
       return reply(200, { ok: true, ...(legacyRevoke ? { state: "revoked" } : result.data) });
     }
     if (typeof body.email !== "string" || body.email.length > 254 || !emailPattern.test(body.email.trim())) return reply(400, { code: "invalid_email" });
@@ -59,6 +74,7 @@ Deno.serve(async request => {
     // Older clients grant existing accounts without an operation ID during backend-first rollout.
     // They cannot send invitations; keep their request stable across response loss and retries.
     if (body.action === "grant" && body.request_id === undefined) {
+      if (body.role === "staff") return reply(400, { code: "invalid_request" });
       const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`hsv-v3-legacy-grant:${user.data.user.id}:${email}${body.role === "admin" ? ":admin" : ""}`)));
       digest[6] = (digest[6] & 0x0f) | 0x50;
       digest[8] = (digest[8] & 0x3f) | 0x80;
@@ -74,9 +90,13 @@ Deno.serve(async request => {
     const begin = await service.rpc("begin_account_add", { p_actor: user.data.user.id, p_email: email, p_request_id: body.request_id, p_allow_invite: allowInvite, p_role: body.role });
     if (begin.error) return reply(begin.error.code === "42501" ? 403 : 503, { code: begin.error.code === "42501" ? "admin_required" : "backend_not_ready" });
     const operation = begin.data;
-    if (["already_editor", "already_admin"].includes(operation?.state)) return reply(200, { ok: true, ...operation });
+    if (["already_editor", "already_admin", "already_staff"].includes(operation?.state)) {
+      if (operation.state !== "already_" + body.role || (body.role === "staff" && operation.role !== "staff")) return reply(409, { code: "role_changed" });
+      return reply(200, { ok: true, ...operation });
+    }
     if (operation?.state === "processing") return reply(202, { ok: false, state: "processing", code: "processing" });
     if (!["invite", "grant"].includes(operation?.state) || !uuid.test(operation?.lease ?? "")) return reply(409, { code: operation?.state ?? "backend_not_ready", state: operation?.state });
+    if (body.role === "staff" && operation.role !== "staff") return reply(409, { code: "role_changed" });
     claimed = true;
     let target: string | null = operation.target ?? null;
     if (operation.state === "invite") {
@@ -90,6 +110,7 @@ Deno.serve(async request => {
     const finish = await service.rpc("finish_account_add", { p_actor: user.data.user.id, p_email: email, p_lease: operation.lease, p_target: target });
     if (finish.error) return reply(502, { code: "outcome_unknown", state: "recovery_required" });
     if (finish.data?.state !== "granted") return reply(finish.data?.state === "processing" ? 202 : 409, { ok: false, ...finish.data, code: finish.data?.state ?? "outcome_unknown" });
+    if (body.role === "staff" && finish.data.role !== "staff") return reply(409, { code: "role_changed" });
     return reply(200, { ok: true, ...finish.data });
   } catch {
     return reply(502, { code: claimed ? "outcome_unknown" : "request_failed", state: "recovery_required" });

@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { beforeEach, expect, it, vi } from "vitest";
 let handler: (r: Request) => Promise<Response>;
+let staffEnabled = true,
+  attendanceEnabled = true;
 let isAdmin = true,
   authenticated = true;
 const env: Record<string, string> = {};
@@ -28,7 +30,7 @@ const add = {
   request_id: lease,
 };
 beforeEach(() => {
-  isAdmin = authenticated = true;
+  staffEnabled = attendanceEnabled = isAdmin = authenticated = true;
   Object.keys(env).forEach((k) => delete env[k]);
   Object.assign(env, {
     SUPABASE_URL: "https://project.supabase.co",
@@ -58,7 +60,15 @@ beforeEach(() => {
         error: null,
       }),
     },
-    rpc: async () => ({ data: isAdmin, error: null }),
+    rpc: async (name: string) => ({
+      data:
+        name === "is_admin"
+          ? isAdmin
+          : name === "attendance_capabilities"
+            ? { version: 2, staff_verified: attendanceEnabled }
+            : { version: staffEnabled ? 2 : 1, staff: staffEnabled },
+      error: null,
+    }),
   };
   const service = {
     auth: { admin: { inviteUserByEmail: invite, getUserById: getUser } },
@@ -106,12 +116,14 @@ it("reports invitation availability only to Admin without account or email side 
   expect(await (await handler(request(body))).json()).toEqual({
     ok: true,
     account_roles: true,
+    staff: true,
     invitations_enabled: true,
   });
   delete env.HSV_INVITATIONS_ENABLED;
   expect(await (await handler(request(body))).json()).toEqual({
     ok: true,
     account_roles: true,
+    staff: true,
     invitations_enabled: false,
   });
   env.HSV_INVITATIONS_ENABLED = "verified";
@@ -119,6 +131,7 @@ it("reports invitation availability only to Admin without account or email side 
   expect(await (await handler(request(body))).json()).toEqual({
     ok: true,
     account_roles: true,
+    staff: true,
     invitations_enabled: false,
   });
   expect((await handler(request({ ...body, email: add.email }))).status).toBe(
@@ -390,5 +403,123 @@ it("Editor cannot promote, demote, add Admin or revoke itself; incomplete change
     ).status,
   ).toBe(400);
   expect(rpc).not.toHaveBeenCalled();
+  expect(invite).not.toHaveBeenCalled();
+});
+it("R01 gates Staff on matching SQL and Edge, never inviting with a different role", async () => {
+  const body = { ...add, role: "staff" };
+  staffEnabled = false;
+  expect((await handler(request(body))).status).toBe(503);
+  expect(
+    await (
+      await handler(request({ action: "capabilities", role: "editor" }))
+    ).json(),
+  ).toMatchObject({ staff: false });
+  expect(rpc).not.toHaveBeenCalled();
+  expect(invite).not.toHaveBeenCalled();
+  staffEnabled = true;
+  attendanceEnabled = false;
+  expect((await handler(request(body))).status).toBe(503);
+  expect(rpc).not.toHaveBeenCalled();
+  attendanceEnabled = true;
+  expect((await handler(request({ ...body, role: ["staff"] }))).status).toBe(
+    400,
+  );
+  expect(
+    (
+      await handler(
+        request({ ...body, action: "grant", request_id: undefined }),
+      )
+    ).status,
+  ).toBe(400);
+  rpc.mockResolvedValueOnce({
+    data: { state: "already_editor", role: "editor" },
+    error: null,
+  });
+  expect((await handler(request(body))).status).toBe(409);
+  rpc.mockResolvedValue({
+    data: { state: "invite", lease, role: "editor" },
+    error: null,
+  });
+  expect((await handler(request(body))).status).toBe(409);
+  expect(invite).not.toHaveBeenCalled();
+});
+
+it("R01 preserves Staff on invite, recovery and existing-account retry", async () => {
+  const body = { ...add, role: "staff" };
+  rpc
+    .mockResolvedValueOnce({ data: { state: "invite", lease, role: "staff" } })
+    .mockResolvedValueOnce({
+      data: { state: "granted", role: "staff", account_status: "invited" },
+    })
+    .mockResolvedValueOnce({
+      data: {
+        state: "already_staff",
+        role: "staff",
+        account_status: "invited",
+      },
+    });
+  expect(await (await handler(request(body))).json()).toMatchObject({
+    ok: true,
+    state: "granted",
+    role: "staff",
+  });
+  expect(rpc).toHaveBeenCalledWith(
+    "begin_account_add",
+    expect.objectContaining({
+      p_actor: "admin",
+      p_role: "staff",
+      p_request_id: lease,
+    }),
+  );
+  expect(rpc).toHaveBeenCalledWith(
+    "finish_account_add",
+    expect.objectContaining({
+      p_actor: "admin",
+      p_target: target,
+      p_lease: lease,
+    }),
+  );
+  expect(await (await handler(request(body))).json()).toMatchObject({
+    ok: true,
+    state: "already_staff",
+    role: "staff",
+  });
+  expect(invite).toHaveBeenCalledTimes(1);
+});
+
+it("R05/R08 Staff role changes always pass the expected role, including revoke", async () => {
+  isAdmin = false;
+  const body = {
+    action: "set_role",
+    role: "staff",
+    expected_role: "editor",
+    user_id: target,
+  };
+  expect((await handler(request(body))).status).toBe(403);
+  expect(rpc).not.toHaveBeenCalled();
+  isAdmin = true;
+  rpc
+    .mockResolvedValueOnce({ data: { state: "updated", role: "staff" } })
+    .mockResolvedValueOnce({ data: { state: "revoked" } });
+  expect((await handler(request(body))).status).toBe(200);
+  expect(rpc).toHaveBeenLastCalledWith("set_account_role", {
+    p_actor: "admin",
+    p_target: target,
+    p_role: "staff",
+    p_expected_role: "editor",
+  });
+  expect(
+    (
+      await handler(
+        request({ action: "revoke", role: "staff", user_id: target }),
+      )
+    ).status,
+  ).toBe(200);
+  expect(rpc).toHaveBeenLastCalledWith("set_account_role", {
+    p_actor: "admin",
+    p_target: target,
+    p_role: null,
+    p_expected_role: "staff",
+  });
   expect(invite).not.toHaveBeenCalled();
 });

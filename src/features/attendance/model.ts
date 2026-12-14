@@ -47,9 +47,34 @@ export function attendanceTimeOnEvent(
     return `T${time}`;
   return new Date(`${date}T${time}+07:00`).toISOString();
 }
-export const attendanceSchema = z
+const methodsSchema = z
+  .object({
+    self_checkin: z.boolean(),
+    staff_verified: z.boolean(),
+  })
+  .strict();
+export type AttendanceMethods = z.infer<typeof methodsSchema>;
+export type StaffWindow = { starts_at: string; ends_at: string };
+export type StaffState = "disabled" | "not_open" | "open" | "closed";
+const zonedTime = z.iso.datetime({ offset: true });
+function validTime(value: string | undefined) {
+  return (
+    zonedTime.safeParse(value).success &&
+    Number.isFinite(Date.parse(value ?? ""))
+  );
+}
+const attendanceFields = z
   .object({
     enabled: z.boolean(),
+    methods: methodsSchema.optional(),
+    staff_verification: z
+      .object({
+        starts_at: z.string(),
+        ends_at: z.string(),
+      })
+      .strict()
+      .nullable()
+      .optional(),
     duration_minutes: z.number().int().min(1).max(60).optional(),
     radius_m: z.number().int().min(10).max(1000),
     qr_seconds: z.number().int().min(3).max(60),
@@ -61,7 +86,130 @@ export const attendanceSchema = z
     round_two: z.string(),
   })
   .strict();
-export type AttendanceConfig = z.infer<typeof attendanceSchema>;
+export type AttendanceConfig = z.infer<typeof attendanceFields>;
+
+export function attendanceMethods(
+  config?: AttendanceConfig | null,
+): AttendanceMethods {
+  return (
+    config?.methods ?? {
+      self_checkin: config?.enabled === true,
+      staff_verified: false,
+    }
+  );
+}
+export function withAttendanceMethods(
+  config: AttendanceConfig,
+  methods: AttendanceMethods,
+): AttendanceConfig {
+  return {
+    ...config,
+    methods,
+    enabled: methods.self_checkin || methods.staff_verified,
+  };
+}
+
+// Normalize a wire payload only on input. A Staff-only event does not have to
+// submit placeholder coordinates, a pin or Self rounds. Editors still get a
+// complete dormant draft if the organizer later turns Self on.
+export const attendanceSchema = z.preprocess(
+  (raw: AttendanceConfig) => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+    const methods = attendanceMethods(raw);
+    const enabled =
+      raw.enabled === undefined && raw.methods
+        ? methods.self_checkin || methods.staff_verified
+        : raw.enabled;
+    if (methods.self_checkin) return { ...raw, enabled };
+    return {
+      ...{
+        radius_m: 50,
+        qr_seconds: 5,
+        latitude: null,
+        longitude: null,
+        pin_confirmed: false,
+        pin_source: "",
+        round_one: "",
+        round_two: "",
+      },
+      ...raw,
+      enabled,
+    };
+  },
+  attendanceFields.superRefine((config, context) => {
+    const methods = attendanceMethods(config);
+    if (config.enabled !== (methods.self_checkin || methods.staff_verified)) {
+      context.addIssue({
+        code: "custom",
+        message: "Trạng thái điểm danh không khớp với phương thức đã chọn.",
+      });
+    }
+    if (methods.staff_verified) {
+      const gate = config.staff_verification;
+      if (
+        !gate ||
+        !validTime(gate.starts_at) ||
+        !validTime(gate.ends_at) ||
+        Date.parse(gate.ends_at) <= Date.parse(gate.starts_at)
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "Chọn giờ mở và đóng cổng hợp lệ. Giờ đóng phải sau giờ mở.",
+        });
+      } else if (
+        methods.self_checkin &&
+        validTime(config.round_one) &&
+        Date.parse(gate.starts_at) >=
+          Date.parse(config.round_one) + roundDurationMs(config)
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "Cổng phải mở trước khi đợt tự điểm danh đầu tiên kết thúc.",
+        });
+      }
+    }
+    if (
+      methods.self_checkin &&
+      (!validTime(config.round_one) ||
+        !validTime(config.round_two) ||
+        Date.parse(config.round_one) + roundDurationMs(config) >
+          Date.parse(config.round_two))
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "Hai đợt cần có múi giờ, theo thứ tự và không chồng nhau.",
+      });
+    }
+  }),
+);
+
+export function attendanceWarning(config: AttendanceConfig): string | null {
+  const methods = attendanceMethods(config);
+  const gate = config.staff_verification;
+  if (!methods.staff_verified || !methods.self_checkin || !gate) return null;
+  const close = Date.parse(config.round_one) + roundDurationMs(config);
+  return Date.parse(gate.starts_at) < close && Date.parse(gate.ends_at) > close
+    ? "Người đến cuối giờ xác nhận có thể lỡ đợt tự điểm danh đầu tiên."
+    : null;
+}
+
+export function staffStateAt(
+  config: AttendanceConfig,
+  serverTime: number,
+): StaffState {
+  const gate = config.staff_verification;
+  if (
+    !attendanceMethods(config).staff_verified ||
+    !gate ||
+    !Number.isFinite(serverTime) ||
+    !validTime(gate.starts_at) ||
+    !validTime(gate.ends_at) ||
+    Date.parse(gate.starts_at) >= Date.parse(gate.ends_at)
+  )
+    return "disabled";
+  if (serverTime < Date.parse(gate.starts_at)) return "not_open";
+  return serverTime < Date.parse(gate.ends_at) ? "open" : "closed";
+}
 export type LocationSource = {
   maps_url: string;
   place_id: string;
@@ -125,11 +273,22 @@ export function attendanceIssues(
   },
 ) {
   const errors: string[] = [];
-  if (!attendanceSchema.safeParse(config).success)
-    errors.push(
-      "Bán kính phải từ 10 đến 1.000 m; chu kỳ QR từ 3 đến 60 giây; thời lượng mỗi đợt từ 1 đến 60 phút, đều là số nguyên. Tọa độ phải hợp lệ.",
-    );
-  if (!config.enabled || e.event_type === "congratulation") return errors;
+  const parsed = attendanceSchema.safeParse(config);
+  if (!parsed.success) {
+    const messages = parsed.error.issues
+      .filter((issue) => issue.code === "custom")
+      .map((issue) => issue.message);
+    return messages.length
+      ? messages
+      : [
+          "Kiểm tra cấu hình điểm danh: bán kính 10–1.000 m, chu kỳ QR 3–60 giây, thời lượng 1–60 phút và tọa độ hợp lệ.",
+        ];
+  }
+  if (
+    !attendanceMethods(parsed.data).self_checkin ||
+    e.event_type === "congratulation"
+  )
+    return errors;
   if (
     !config.pin_confirmed ||
     config.latitude === null ||
@@ -159,7 +318,7 @@ export function roundAt(
   config: AttendanceConfig,
   serverTime: number,
 ): 1 | 2 | null {
-  if (!config.enabled) return null;
+  if (!config.enabled || !attendanceMethods(config).self_checkin) return null;
   for (const [index, time] of [config.round_one, config.round_two].entries()) {
     const open = Date.parse(time);
     if (serverTime >= open && serverTime < open + roundDurationMs(config))
@@ -185,23 +344,32 @@ export interface PositionFix {
   accuracy: number;
   captured_at: string;
 }
-export function validPosition(
+export function positionIssue(
   fix: PositionFix,
   pin: { latitude: number; longitude: number },
   radius: number,
   serverTime: number,
 ) {
   const age = serverTime - Date.parse(fix.captured_at);
-  return (
-    [fix.latitude, fix.longitude, fix.accuracy, age].every(Number.isFinite) &&
-    Math.abs(fix.latitude) <= 90 &&
-    Math.abs(fix.longitude) <= 180 &&
-    fix.accuracy > 0 &&
-    fix.accuracy <= Math.min(50, radius / 2) &&
-    age >= -5000 &&
-    age <= 30_000 &&
-    distanceMeters(fix, pin) <= radius
-  );
+  if (
+    ![fix.latitude, fix.longitude].every(Number.isFinite) ||
+    Math.abs(fix.latitude) > 90 ||
+    Math.abs(fix.longitude) > 180
+  )
+    return "location_required";
+  if (!Number.isFinite(age) || age < -5000 || age > 30_000)
+    return "location_stale";
+  if (
+    !Number.isFinite(fix.accuracy) ||
+    fix.accuracy <= 0 ||
+    fix.accuracy > Math.min(50, radius / 2)
+  )
+    return "location_inaccurate";
+  if (!(distanceMeters(fix, pin) <= radius)) return "outside_radius";
+  return null;
+}
+export function validPosition(...input: Parameters<typeof positionIssue>) {
+  return positionIssue(...input) === null;
 }
 export interface AttendanceRecord {
   id: string;
@@ -212,16 +380,40 @@ export interface AttendanceRecord {
   round_one_at: string | null;
   round_two_at: string | null;
   count: number;
+  // Older servers provide only Self timestamps. New servers return the frozen
+  // requirements and completion; never derive v2 completion from count.
+  staff_verified?: boolean;
+  staff_verified_at?: string | null;
+  required_methods?: AttendanceMethods;
+  required_rounds?: number[];
+  completed_rounds?: number[];
+  attendance_completed?: boolean;
+  revision?: number;
   updated_at: string;
 }
 export interface AttendanceStatus {
   eligible: boolean;
+  version?: number;
+  methods?: AttendanceMethods;
+  staff_verification?: StaffWindow | null;
+  staff_state?: StaffState;
+  round_one?: string | null;
+  round_two?: string | null;
+  duration_minutes?: number;
   server_time: string;
   round: 1 | 2 | null;
   closes_at: string | null;
   radius_m?: number;
   latitude?: number;
   longitude?: number;
+}
+export function completedAttendance(record: AttendanceRecord) {
+  if (record.attendance_completed !== undefined)
+    return record.attendance_completed;
+  // Only the pre-v2 payload lacks requirements; both timestamps were mandatory.
+  return (
+    !record.required_methods && !!record.round_one_at && !!record.round_two_at
+  );
 }
 export const personalInfoSchema = z.object({
   full_name: z

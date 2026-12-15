@@ -137,7 +137,11 @@ test("Grid light default, keyboard, URL filters and one cached data source acros
     fixtures.slice(0, 2).map((e) => e.code),
   );
   await expect(page).toHaveURL(url);
-  await expect(cover).toBeVisible();
+  // Compact list rows hide thumbnails, but any mounted image must decode
+  // from the same cached blob without downloading it again.
+  await expect
+    .poll(() => cover.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
   expect(reads).toEqual(before);
   await page.reload();
   await expectMode(page, "list", "dark");
@@ -354,6 +358,10 @@ async function fits(page: Page, context: string) {
 }
 
 async function inspect(page: Page, name: string) {
+  // Return to a neutral pointer/focus state after exercising menus.
+  await page
+    .getByRole("heading", { level: 1, name: "Quản lý sự kiện" })
+    .click();
   await page.evaluate(async () => {
     window.scrollTo({ top: 0, behavior: "instant" });
     await Promise.all(Array.from(document.images).map((img) => img.decode()));
@@ -362,8 +370,15 @@ async function inspect(page: Page, name: string) {
     path: `.local/admin-redesign/screenshots/${name}.png`,
     scale: "css",
     animations: "disabled",
-    fullPage: true,
+    fullPage: name.startsWith("mobile-"),
   });
+  if (name.startsWith("desktop-split-"))
+    await captureVisualEvidence(page, {
+      path: `.local/admin-redesign/detail/${name}-full.png`,
+      scale: "css",
+      animations: "disabled",
+      fullPage: true,
+    });
   const scan = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();
@@ -381,7 +396,10 @@ test("admin visual matrix: six combinations reflow, avoid clipping and pass acce
     if (message.type() === "error") errors.push(message.text());
   });
   await seed(page);
-  await page.goto(dashboard);
+  // Exercise the real Pages redirect entry point. A direct request to
+  // /hsv/admin/ intentionally gets a 404 from the static fixture server.
+  await page.goto("/hsv/?__spa=" + encodeURIComponent(dashboard));
+  await expect(page).toHaveURL(dashboard);
   const target = isMobile ? 390 : 1536;
   const device = isMobile ? "mobile" : "desktop";
   const widths = isMobile

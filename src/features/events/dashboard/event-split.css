@@ -82,7 +82,7 @@
 .split-row .split-select:enabled:hover,
 .split-row .split-select:enabled:active {
   display: block;
-  min-height: 0;
+  min-height: 1.5rem;
   width: 100%;
   background: transparent;
   border: 0;
@@ -295,6 +295,13 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
     margin-block-start: 1.125rem;
+  }
+}
+@media (pointer: coarse) {
+  .split-row .split-select,
+  .split-row .split-select:enabled:hover,
+  .split-row .split-select:enabled:active {
+    min-height: 2.75rem;
   }
 }
 @media (forced-colors: active) {

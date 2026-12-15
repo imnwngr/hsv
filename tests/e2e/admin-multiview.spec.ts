@@ -184,6 +184,64 @@ test("corrupt or unavailable admin preferences leave controls usable", async ({
   }
 });
 
+test("layout and theme changes keep one pending request, retry and deterministic cover fallback", async ({
+  page,
+}) => {
+  const reads = await seed(page);
+  let resume!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route(
+    "**/rest/v1/events?*",
+    async (route) => {
+      await pending;
+      await route.fulfill({
+        status: 400,
+        json: { message: "Không thể tải danh sách thử nghiệm" },
+      });
+    },
+    { times: 1 },
+  );
+  await page.route("**/storage/**/venue.svg", (route) =>
+    route.fulfill({
+      contentType: "image/png",
+      body: "fixture: corrupt image",
+    }),
+  );
+  await page.goto(dashboard);
+  const loading = page.locator(".dashboard-loading");
+  await expect(loading).toBeVisible();
+  for (const mode of ["split", "list"] as const) {
+    await selectView(page, mode).click();
+    await expect(loading).toContainText("Đang tải dữ liệu…");
+  }
+  await dark(page).click();
+  await expectMode(page, "list", "dark");
+  expect(reads).toEqual(["/rest/v1/events"]);
+  resume();
+  await expect(page.getByRole("alert")).toContainText("Không thể tải dữ liệu");
+  await selectView(page, "grid").click();
+  await page.getByRole("button", { name: "Thử lại", exact: true }).click();
+  await expectMode(page, "grid", "dark");
+  await expect(rows(page)).toHaveCount(fixtures.length);
+  const cover = rows(page).first().locator(".dashboard-cover");
+  const image = cover.locator("img");
+  await expect(image).toHaveCount(1);
+  await expect
+    .poll(() => image.evaluate((el) => (el as HTMLImageElement).complete))
+    .toBe(true);
+  await expect(image).toBeHidden();
+  await expect(cover.locator("svg")).toBeVisible();
+  const shape = await cover.locator("svg").innerHTML();
+  await selectView(page, "list").click();
+  await selectView(page, "grid").click();
+  await expect(cover.locator("svg")).toBeVisible();
+  expect(await cover.locator("svg").innerHTML()).toBe(shape);
+  expect(reads.filter((path) => path.endsWith("/events"))).toHaveLength(2);
+  expect(reads.filter((path) => path.startsWith("/storage/"))).toHaveLength(1);
+});
+
 test("selection survives presentations, advances on deletion and follows results after filtering", async ({
   page,
 }) => {
@@ -383,6 +441,20 @@ async function inspect(page: Page, name: string) {
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();
   expect(scan.violations, name).toEqual([]);
+  if (name === "desktop-list-dark") {
+    const trigger = rows(page).first().locator("summary");
+    await trigger.click();
+    await expect(page.locator(".event-actions-panel:visible")).toBeInViewport({
+      ratio: 0.99,
+    });
+    await captureVisualEvidence(page, {
+      path: ".local/admin-redesign/detail/desktop-list-dark-menu.png",
+      scale: "css",
+      animations: "disabled",
+    });
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+  }
 }
 
 test("admin visual matrix: six combinations reflow, avoid clipping and pass accessibility checks", async ({

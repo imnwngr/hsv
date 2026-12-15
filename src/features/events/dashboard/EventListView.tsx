@@ -5,6 +5,7 @@ import {
   EventControls,
   EventCover,
   EventLabels,
+  EventPublicationBadge,
   EventTitle,
 } from "./EventParts";
 import "./event-rows.css";
@@ -23,8 +24,9 @@ function RowCalendar({ event }: { event: DashboardEvent }) {
       </span>
       <span aria-hidden="true">
         <strong>{day}</strong>
-        {month}/{year}
-        <span>{created ? "Ngày tạo" : hours}</span>
+        <span className="event-month-prefix">Thg </span>
+        {month}, {year}
+        <span className="event-row-time">{created ? "Ngày tạo" : hours}</span>
       </span>
     </time>
   );
@@ -48,6 +50,7 @@ export function EventListView({ events, selectedId }: DashboardViewProps) {
             <EventLabels event={event} />
             <p className="event-code">{event.code}</p>
           </div>
+          <EventPublicationBadge event={event} />
           <EventControls event={event} />
         </article>
       ))}

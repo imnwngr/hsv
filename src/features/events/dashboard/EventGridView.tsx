@@ -23,8 +23,10 @@ export function EventGridView({ events, selectedId }: DashboardViewProps) {
           <div className="event-grid-body">
             <EventTitle event={event} />
             <EventDate event={event} />
-            <EventLabels event={event} />
-            <p className="event-code">{event.code}</p>
+            <div className="event-grid-metadata">
+              <EventLabels event={event} />
+              <p className="event-code">{event.code}</p>
+            </div>
           </div>
           <footer className="event-grid-footer">
             <EventControls event={event} />

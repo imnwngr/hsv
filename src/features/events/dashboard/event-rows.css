@@ -1,0 +1,120 @@
+.admin-list.event-rows {
+  container: event-rows / inline-size;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.event-rows .admin-event.event-line {
+  display: grid;
+  grid-template-columns: minmax(3.75rem, 19%) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) clamp(12px, 1.8vw, 24px);
+  border-block-end: 1px solid var(--border);
+  transition: background-color var(--motion-fast);
+}
+
+.event-rows .event-line:first-child {
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+}
+
+.event-rows .event-line:last-child {
+  border-block-end: 0;
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+}
+
+.event-rows .event-line:is(:focus-within, :hover) {
+  background: var(--surface-muted);
+}
+
+.event-rows .event-line[aria-current] {
+  background: var(--selected);
+  box-shadow: inset 3px 0 var(--brand);
+}
+
+.event-row-date {
+  display: block;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.4;
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.event-row-date strong,
+.event-row-date > span > span {
+  display: block;
+}
+
+.event-row-date strong {
+  font-size: 1.625rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--brand);
+}
+
+.event-row-date > span > span {
+  margin-block-start: var(--space-1);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.event-line .event-line-cover {
+  display: none;
+}
+
+.event-line-body {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-1);
+}
+
+.event-line-body .event-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.event-line-body .event-code {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-caption);
+  color: var(--muted);
+}
+
+.event-line > .admin-event-controls {
+  grid-column: 1 / -1;
+}
+
+@container event-rows (min-width: 32rem) {
+  .event-rows .admin-event.event-line {
+    grid-template-columns: 4.5rem 6.5rem minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .event-line .event-line-cover {
+    display: block;
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    border-radius: var(--radius-control);
+  }
+}
+
+@container event-rows (min-width: 50rem) {
+  .event-rows .admin-event.event-line {
+    grid-template-columns: 4.5rem min(11%, 8.25rem) minmax(0, 1fr) 19.5rem;
+    padding-block: var(--space-4);
+    gap: clamp(16px, 2cqi, 28px);
+  }
+
+  .event-line > .admin-event-controls {
+    grid-column: auto;
+  }
+}

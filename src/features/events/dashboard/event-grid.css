@@ -1,0 +1,77 @@
+/* Keep the width of a single result identical to that of a full row.
+   The 30% floor caps the desktop grid at three tracks. */
+.admin-list.event-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(19rem, 30%)), 1fr)
+  );
+  gap: clamp(1rem, 1.6vw, 1.5rem);
+  border: 0;
+  background: transparent;
+}
+
+.event-grid .admin-event.event-grid-card {
+  --card-inset: clamp(0.875rem, 1.4vw, 1.25rem);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-soft);
+  transition: border-color var(--motion-fast);
+}
+
+.event-grid .event-grid-card:is(:hover, :focus-within) {
+  border-color: var(--border-strong);
+}
+
+.event-grid .event-grid-card[aria-current] {
+  border-color: var(--brand);
+}
+
+.event-grid-card .event-grid-cover {
+  flex: none;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  border-radius: calc(var(--radius-panel) - 1px) calc(var(--radius-panel) - 1px)
+    0 0;
+}
+
+.event-grid-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--card-inset);
+}
+
+.event-grid-body .event-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(1.125rem, 1.4vw, 1.25rem);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+}
+
+.event-grid-body .admin-event-date {
+  margin: 0;
+}
+
+.event-grid-body .event-code {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-caption);
+  color: var(--muted);
+}
+
+.event-grid-footer {
+  margin-inline: var(--card-inset);
+  padding-block: var(--space-3);
+  border-block-start: 1px solid var(--border);
+}

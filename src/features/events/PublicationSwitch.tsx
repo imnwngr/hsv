@@ -1,25 +1,18 @@
-import { useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { useAdminLifetime } from "../admin/Auth";
 import { Switch } from "../../components/Switch";
-import { errorMessage } from "../../lib/supabase";
-import type { ClubEvent } from "../../types/domain";
-import { setEventPublication } from "./api";
+import { useEventMutations } from "./dashboard/EventMutations";
+import type { DashboardEvent } from "./staffEvents";
 
 export function PublicationSwitch({
   event,
-  disabled = false,
+  disabled,
+  compact = false,
 }: {
-  event: Pick<ClubEvent, "id" | "code" | "status">;
-  disabled?: boolean;
+  event: DashboardEvent;
+  disabled: boolean;
+  compact?: boolean;
 }) {
-  const active = useAdminLifetime();
-  const cache = useQueryClient();
-  const pending = useRef(false);
-  const [optimistic, setOptimistic] = useState<boolean | null>(null);
-  const [error, setError] = useState("");
-  const checked = optimistic ?? event.status === "published";
+  const { published, publish, publishing, publishError, busy } =
+    useEventMutations(event);
   return (
     <div
       className={
@@ -27,56 +20,27 @@ export function PublicationSwitch({
           ? "publication-control permission-muted"
           : "publication-control"
       }
+      title={
+        disabled
+          ? "Bạn không có quyền thay đổi trạng thái công khai"
+          : undefined
+      }
     >
       <Switch
-        checked={checked}
-        disabled={disabled || optimistic !== null}
-        label={checked ? "Đã công khai" : "Chưa công khai"}
-        onChange={async (value) => {
-          if (disabled || pending.current) return;
-          pending.current = true;
-          setOptimistic(value);
-          setError("");
-          try {
-            const saved = await setEventPublication(
-              event.id,
-              value ? "published" : "draft",
-            );
-            if (!active.current) return;
-            cache.setQueryData<ClubEvent[]>(["events", "admin"], (items) =>
-              items?.map((item) =>
-                item.id === event.id ? { ...item, ...saved } : item,
-              ),
-            );
-            // Mark editors stale without refetching/remounting an open dirty form.
-            await cache.invalidateQueries({
-              queryKey: ["event", event.code],
-              refetchType: "none",
-            });
-            await cache.invalidateQueries({
-              queryKey: ["events"],
-              refetchType: "none",
-            });
-            await cache.invalidateQueries({
-              queryKey: ["invitation", event.code],
-              refetchType: "none",
-            });
-            if (active.current)
-              toast.success(value ? "Đã công khai sự kiện" : "Đã ẩn sự kiện");
-          } catch (cause) {
-            setError(errorMessage(cause));
-          } finally {
-            pending.current = false;
-            setOptimistic(null);
-          }
-        }}
+        checked={published}
+        disabled={disabled || busy}
+        compact={compact}
+        label={published ? "Đã công khai" : "Chưa công khai"}
+        onChange={(value) => void publish(event, value)}
       />
-      <span role="status">
-        {optimistic !== null ? "Đang lưu trạng thái…" : ""}
-      </span>
-      {error && (
+      {publishing !== undefined && (
+        <span role="status" className={compact ? "sr-only" : undefined}>
+          Đang lưu trạng thái…
+        </span>
+      )}
+      {publishError && !compact && (
         <p role="alert" className="field-error">
-          {error}
+          {publishError}
         </p>
       )}
     </div>

@@ -254,7 +254,7 @@ export function EventSplitView({
                       aria-describedby={`split-date-${event.id} split-code-${event.id}`}
                       onClick={() => choose(event.id)}
                     >
-                      {event.title}
+                      <span>{event.title}</span>
                     </button>
                   </h2>
                   <p className="split-date" id={`split-date-${event.id}`}>

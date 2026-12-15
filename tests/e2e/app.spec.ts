@@ -1165,12 +1165,17 @@ test("guest directory compact/full, dirty guard, reorder and reload (mock API)",
     await page.setViewportSize({ width: 1280, height: 600 });
     await expect(page.getByText("14 khách mời")).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 380));
-    await expect
-      .poll(
-        async () =>
-          (await page.locator(".directory-editor").boundingBox())?.y ?? 999,
-      )
-      .toBeLessThan(30);
+    // The sticky editor must remain directly below the sticky navigation,
+    // with the same maximum gap as before and no area hidden underneath it.
+    await expect(async () => {
+      const header = await page.locator(".admin-topbar").boundingBox();
+      const editor = await page.locator(".directory-editor").boundingBox();
+      expect(header).not.toBeNull();
+      expect(editor).not.toBeNull();
+      const gap = editor!.y - (header!.y + header!.height);
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(30);
+    }).toPass({ timeout: 5000 });
     await page.evaluate(() => window.scrollTo(0, 0));
   }
   await page.screenshot({

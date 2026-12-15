@@ -394,7 +394,6 @@ test("guest directory edits and primary invitation only (mock API)", async ({
 });
 test("login and logout require authentication (mock API)", async ({
   page,
-  isMobile,
 }) => {
   await backend(page);
   let completeAuth!: () => void;
@@ -443,8 +442,7 @@ test("login and logout require authentication (mock API)", async ({
   await expect(
     page.getByRole("link", { name: "Thêm sự kiện", exact: true }),
   ).toBeVisible();
-  if (isMobile)
-    await page.getByRole("button", { name: "Điều hướng", exact: true }).click();
+  await page.getByRole("button", { name: "Tài khoản", exact: true }).click();
   await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Đăng nhập", exact: true }),
@@ -561,7 +559,7 @@ test("v1.1 directory autosave rollback and selected state (mock API)", async ({
     await page
       .getByRole("button", { name: "Danh sách khách mời", exact: true })
       .click();
-  const toggle = page.getByRole("switch");
+  const toggle = page.getByRole("switch", { name: /Nguyễn Hoàng Viện/ });
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await page.route("**/rest/v1/guests?**", async (r) => {
     if (r.request().method() === "PATCH")
@@ -1840,8 +1838,8 @@ for (const role of ["admin", "editor"])
       const nav = page.getByRole("navigation", { name: "Quản trị" });
       await expect(nav.getByRole("link")).toHaveText([
         "Sự kiện",
-        "Danh bạ khách mời",
-        "Quản lý vai trò",
+        "Danh bạ",
+        "Phân quyền",
       ]);
       if (
         await page

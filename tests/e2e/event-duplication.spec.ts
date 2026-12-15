@@ -59,6 +59,7 @@ test("duplicates from the list with sequential codes, stable retry and date-base
   const sourceRow = page.locator(
     '[data-event-code="cuoc-thi-rung-chuong-vang"]',
   );
+  await sourceRow.locator("summary").click();
   await sourceRow
     .getByRole("button", { name: "Nhân bản", exact: true })
     .click();
@@ -84,6 +85,7 @@ test("duplicates from the list with sequential codes, stable retry and date-base
   expect(requests).toHaveLength(2);
   loseResponse = false;
   await page.reload();
+  await sourceRow.locator("summary").click();
   await sourceRow
     .getByRole("button", { name: "Nhân bản", exact: true })
     .click();
@@ -94,14 +96,16 @@ test("duplicates from the list with sequential codes, stable retry and date-base
   ).toBeVisible();
   expect(requests[2].p_copy_id).toBe(requests[1].p_copy_id);
   expect(rows).toHaveLength(3);
+  await sourceRow.locator("summary").click();
   await sourceRow
     .getByRole("button", { name: "Nhân bản", exact: true })
     .click();
   await expect(
     page.locator('[data-event-code="cuoc-thi-rung-chuong-vang-copy-2"]'),
   ).toBeVisible();
-  await page
-    .locator('[data-event-code="cuoc-thi-rung-chuong-vang-copy"]')
+  const copyRow = page.locator('[data-event-code="cuoc-thi-rung-chuong-vang-copy"]');
+  await copyRow.locator("summary").click();
+  await copyRow
     .getByRole("button", { name: "Nhân bản", exact: true })
     .click();
   await expect(

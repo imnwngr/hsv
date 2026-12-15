@@ -159,11 +159,6 @@ for (const role of ["admin", "editor", "staff"] as const) {
         row.getByRole("button", { name: /Chỉnh sửa/ }),
         isMobile,
       );
-      await deniedControl(
-        page,
-        row.getByRole("button", { name: "Nhân bản" }),
-        isMobile,
-      );
       await deniedControl(page, row.getByRole("switch"), isMobile);
       await deniedControl(
         page,
@@ -175,7 +170,6 @@ for (const role of ["admin", "editor", "staff"] as const) {
         row.getByRole("link", { name: /Chỉnh sửa/ }),
       ).toHaveAttribute("href", configUrl);
       await expect(row.getByRole("switch")).toBeEnabled();
-      await expect(row.getByRole("button", { name: "Nhân bản" })).toBeEnabled();
     }
     for (const width of isMobile ? [390] : [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 910 });
@@ -189,9 +183,10 @@ for (const role of ["admin", "editor", "staff"] as const) {
         "Quét QR sinh viên",
         "Trình chiếu QR",
         "Kết quả điểm danh",
+        "Nhân bản",
         "Xóa sự kiện",
       ]);
-      await expect(panel.locator("svg")).toHaveCount(6);
+      await expect(panel.locator("svg")).toHaveCount(7);
       if (!isMobile) await picture(page, role + "-menu", panel);
       if (role === "editor") {
         await deniedControl(
@@ -209,6 +204,7 @@ for (const role of ["admin", "editor", "staff"] as const) {
         for (const name of [
           "Trình chiếu QR",
           "Kết quả điểm danh",
+          "Nhân bản",
           "Xóa sự kiện",
         ]) {
           if (!(await panel.isVisible())) await summary.click();
@@ -219,6 +215,7 @@ for (const role of ["admin", "editor", "staff"] as const) {
           );
         }
       } else {
+        await expect(panel.getByRole("button", { name: "Nhân bản" })).toBeEnabled();
         await expect(
           panel.getByRole("link", { name: "Kết quả điểm danh" }),
         ).toHaveAttribute("href", resultsUrl);

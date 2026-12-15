@@ -25,7 +25,7 @@ function RowCalendar({ event }: { event: DashboardEvent }) {
       <span aria-hidden="true">
         <strong>{day}</strong>
         <span className="event-month-prefix">Thg </span>
-        {month}, {year}
+        {month}/{year}
         <span className="event-row-time">{created ? "Ngày tạo" : hours}</span>
       </span>
     </time>

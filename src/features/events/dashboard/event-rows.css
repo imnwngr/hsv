@@ -8,10 +8,10 @@
 
 .event-rows .admin-event.event-line {
   display: grid;
-  grid-template-columns: minmax(4.5rem, 19%) minmax(0, 1fr);
+  grid-template-columns: minmax(4.375rem, 19%) minmax(0, 1fr);
   min-width: 0;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-3) var(--space-2);
   padding: var(--space-3) clamp(12px, 1.2vw, 18px);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -34,7 +34,7 @@
 .event-row-date {
   display: grid;
   place-items: center;
-  padding: var(--space-1);
+  padding: var(--space-1) 2px;
   color: var(--muted);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
@@ -124,10 +124,9 @@
 
 @container event-rows (min-width: 64rem) {
   .event-rows .admin-event.event-line {
-    grid-template-columns: min(9%, 8.25rem) min(12.5%, 11.25rem) minmax(
-        0,
-        1fr
-      ) 10rem minmax(13rem, 23%);
+    grid-template-columns:
+      min(9%, 8.25rem) min(12.5%, 11.25rem) minmax(0, 1fr)
+      10rem minmax(13rem, 23%);
   }
 
   .event-line > .dashboard-publication-badge {

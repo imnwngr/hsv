@@ -1,0 +1,368 @@
+/* Match the scroll canvas during mobile overscroll and full-page capture.
+   Only the current management route can opt into these colors. */
+:root:has(.site-admin[data-admin-theme="light"]),
+.site-admin[data-admin-theme="light"] {
+  --paper: #faf8f3;
+}
+:root:has(.site-admin[data-admin-theme="dark"]),
+.site-admin[data-admin-theme="dark"] {
+  --paper: #11131b;
+  color-scheme: dark;
+}
+
+/* The admin shell owns these tokens. Public routes and projection are siblings,
+   not descendants. The directory drag overlay is portalled directly into body. */
+.site-admin[data-admin-theme],
+body:has(.site-admin[data-admin-theme]) .directory-drag-overlay {
+  color-scheme: light;
+  --surface: #fff;
+  --surface-raised: #fff;
+  --surface-muted: #f1f3ef;
+  --brand: #0d6258;
+  --brand-hover: #094f47;
+  --on-brand: #fff;
+  --forest: #093d37;
+  --ink: #102b30;
+  --muted: #546578;
+  --sage: #a9c8bd;
+  --border: #e7e5e0;
+  --border-strong: #7a8987;
+  --selected: #e1f1eb;
+  --focus: #13786f;
+  --disabled: #e5e8e6;
+  --gold-dark: var(--brand);
+  --scrim: #0d242977;
+  --shadow-soft: 0 2px 8px #102b3008, 0 1px 2px #102b3005;
+  --shadow-paper: 0 12px 36px #142d311a, 0 2px 8px #142d310a;
+  --radius-control: 10px;
+  --radius-panel: 16px;
+  --admin-header-height: 72px;
+  --gutter: clamp(16px, 3.2vw, 40px);
+  color: var(--ink);
+}
+.site-admin[data-admin-theme="dark"],
+body:has(.site-admin[data-admin-theme="dark"]) .directory-drag-overlay {
+  color-scheme: dark;
+  --surface: #1b1d27;
+  --surface-raised: #252735;
+  --surface-muted: #222431;
+  --brand: #c4acff;
+  --brand-hover: #d3c2ff;
+  --on-brand: #11131b;
+  --forest: #ece2ff;
+  --ink: #f4f4f7;
+  --muted: #b3b6c6;
+  --sage: #6e628a;
+  --border: #343644;
+  --border-strong: #777a8f;
+  --selected: #39304e;
+  --focus: #d8c7ff;
+  --disabled: #30323f;
+  --success: #90e2bd;
+  --success-soft: #17362f;
+  --danger: #ffaaa9;
+  --danger-soft: #45252f;
+  --warning: #f4ce8a;
+  --warning-soft: #413322;
+  --scrim: #070810aa;
+  --shadow-soft: 0 2px 6px #0708101f;
+  --shadow-paper: 0 12px 36px #07081080;
+}
+.site-admin {
+  min-height: 100svh;
+}
+.site-admin:has(.event-dashboard) {
+  --container: 1600px;
+  --gutter: clamp(16px, 1.6vw, 26px);
+}
+.site.site-admin > main {
+  display: flow-root;
+  max-width: none;
+  padding: 0;
+  min-height: 100svh;
+}
+.site.site-admin > main.admin-auth {
+  padding-inline: var(--gutter);
+  min-height: calc(100svh - var(--admin-header-height));
+}
+.site-admin .admin-topbar {
+  position: sticky;
+  z-index: 40;
+  top: 0;
+  max-width: none;
+  padding: 0;
+  min-height: var(--admin-header-height);
+  background: var(--surface);
+}
+.admin-topbar-inner,
+.admin-workspace {
+  width: 100%;
+  max-width: var(--container);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+.admin-topbar-inner,
+.admin-brand,
+.admin-navigation,
+.admin-header-controls {
+  display: flex;
+  align-items: center;
+}
+.admin-topbar-inner {
+  gap: clamp(1rem, 4vw, 4.5rem);
+  justify-content: space-between;
+}
+.admin-brand {
+  gap: 0.625rem;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+  text-decoration: none;
+  min-height: 44px;
+}
+.admin-brand .organization-logo {
+  width: 42px;
+}
+.admin-navigation,
+.admin-header-controls {
+  gap: 0.375rem;
+}
+.admin-header-controls {
+  margin-inline-start: auto;
+}
+.admin-navigation > :is(a, button),
+.admin-account-panel > :is(a, button),
+.admin-theme-switch,
+.admin-account-trigger,
+.admin-drawer-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 44px;
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-control);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.35;
+  padding: 0.5rem 0.875rem;
+  text-align: start;
+  text-decoration: none;
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
+}
+.admin-navigation > :is(a, button) {
+  color: var(--muted);
+}
+.admin-navigation > a[aria-current],
+.admin-navigation > a:hover,
+.admin-account-panel > :is(a:hover, button:enabled:hover),
+.admin-theme-switch:enabled:hover,
+.admin-drawer-trigger:enabled:hover,
+.admin-account-trigger:enabled:hover,
+.admin-account-trigger[aria-expanded="true"] {
+  background: var(--selected);
+  color: var(--brand);
+}
+.admin-navigation > a[aria-current] {
+  font-weight: 600;
+}
+.admin-theme-switch,
+.admin-drawer-trigger {
+  flex: 0 0 44px;
+  padding: 0;
+  width: 44px;
+}
+.admin-drawer-trigger {
+  display: none;
+}
+.admin-account {
+  position: relative;
+  padding-inline-start: 0.75rem;
+  margin-inline-start: 0.375rem;
+}
+.admin-account::before {
+  content: "";
+  position: absolute;
+  inset: 20% auto 20% 0;
+  border-inline-start: 1px solid var(--border);
+}
+.admin-account-trigger {
+  padding: 0.375rem;
+}
+.admin-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--selected);
+  color: var(--brand);
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow: hidden;
+}
+.admin-identity,
+.admin-account-summary {
+  display: grid;
+  gap: 2px;
+  color: var(--ink);
+}
+.admin-identity strong,
+.admin-account-summary strong {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.admin-identity strong {
+  max-width: min(15vw, 11rem);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.admin-identity small,
+.admin-account-summary small {
+  font-size: var(--text-caption);
+  color: var(--muted);
+}
+.admin-account-trigger > svg {
+  margin-inline-start: 0.25rem;
+  color: var(--muted);
+}
+.admin-account-panel:not([hidden]) {
+  position: absolute;
+  top: calc(100% + 0.75rem);
+  right: 0;
+  display: grid;
+  width: min(17rem, 100vw - 92px);
+  max-height: calc(100dvh - var(--admin-header-height) - 1rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-paper);
+}
+.admin-account-summary {
+  margin-bottom: 0.375rem;
+  border-bottom: 1px solid var(--border);
+  padding: 0.5rem 0.875rem 0.75rem;
+  overflow-wrap: anywhere;
+}
+.admin-account-panel > :is(a, button) {
+  justify-content: start;
+}
+.admin-account-panel > button {
+  color: var(--danger);
+}
+.admin-account-panel > button:enabled:hover {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+.admin-drawer {
+  margin: 0 0 0 auto;
+  max-width: min(22rem, 100% - 20px);
+  height: 100dvh;
+  max-height: 100dvh;
+  border: 0;
+  border-radius: 0;
+  padding: 0.75rem 1rem;
+  overscroll-behavior: contain;
+}
+.admin-drawer .admin-navigation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 1.25rem;
+}
+.admin-drawer .admin-navigation > button {
+  justify-content: start;
+}
+.admin-workspace :is(button, a, input, select, textarea, [tabindex]) {
+  scroll-margin-top: calc(var(--admin-header-height) + 1rem);
+}
+.site-admin .editor form :is(button, a, input, select, textarea, [tabindex]) {
+  scroll-margin-top: var(--editor-scroll-offset, 160px);
+}
+.site-admin .admin-workspace:focus {
+  outline: none;
+}
+.site-admin :is(.panel, .directory-sidebar, .editor form > fieldset) {
+  box-shadow: var(--shadow-soft);
+}
+.site-admin
+  .admin-workspace
+  :is(input, select, textarea):not(
+    [type="checkbox"],
+    [type="radio"]
+  ):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+/* Preview ink and paper are controlled by the invitation, not the admin UI. */
+.site-admin
+  :is(
+    .theme-preview,
+    .rich-quote .tiptap,
+    .quote-one-preview,
+    .rich-quote .invitation-quote-two
+  ) {
+  color-scheme: light;
+  --gold: #c8a76a;
+  --gold-dark: #80612d;
+  --ink: #182c27;
+  --muted: #59685f;
+  --paper: #f7f4ed;
+  --surface: #fffdf8;
+  --surface-raised: #fff;
+  --focus: #9b6b22;
+  color: var(--ink);
+}
+.site-admin :is(.map-canvas, canvas) {
+  color-scheme: light;
+}
+@media (max-width: 62rem) {
+  .site-admin[data-admin-theme] {
+    --admin-header-height: 64px;
+  }
+  .admin-topbar-inner > .admin-navigation {
+    display: none;
+  }
+  .admin-drawer-trigger {
+    display: inline-flex;
+  }
+  .admin-topbar-inner,
+  .admin-header-controls {
+    gap: 0.25rem;
+  }
+}
+@media (max-width: 38rem) {
+  .admin-brand {
+    gap: 0.375rem;
+    font-size: 1rem;
+  }
+  .admin-brand .organization-logo {
+    width: 36px;
+  }
+  .admin-identity {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .admin-account-trigger > svg,
+  .admin-account::before {
+    display: none;
+  }
+  .admin-account {
+    padding: 0;
+    margin: 0;
+  }
+  .admin-account-trigger {
+    width: 44px;
+    padding: 0;
+  }
+}

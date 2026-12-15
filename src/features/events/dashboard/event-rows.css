@@ -1,0 +1,147 @@
+.admin-list.event-rows {
+  container: event-rows / inline-size;
+  display: grid;
+  gap: var(--space-1);
+  border: 0;
+  background: transparent;
+}
+
+.event-rows .admin-event.event-line {
+  display: grid;
+  grid-template-columns: minmax(4.375rem, 19%) minmax(0, 1fr);
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3) var(--space-2);
+  padding: var(--space-3) clamp(12px, 1.2vw, 18px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  transition:
+    background-color var(--motion-fast),
+    border-color var(--motion-fast);
+}
+
+.event-rows .event-line:is(:focus-within, :hover) {
+  background: var(--surface-muted);
+  border-color: var(--border-strong);
+}
+
+.event-rows .event-line:is([aria-current], :has(.event-actions[open])) {
+  background: var(--selected);
+  border-color: var(--brand);
+}
+
+.event-row-date {
+  display: grid;
+  place-items: center;
+  padding: var(--space-1) 2px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  text-align: center;
+  line-height: 1.35;
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.event-row-date strong {
+  display: block;
+  font-size: 1.625rem;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.event-row-time {
+  display: block;
+  font-weight: 500;
+}
+
+.event-line .event-line-cover,
+.event-line .event-month-prefix,
+.event-line > .dashboard-publication-badge {
+  display: none;
+}
+
+.event-line-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.event-line-body .event-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(1.0625rem, 1.5vw, 1.375rem);
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.event-line-body .event-code {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.event-line > .admin-event-controls {
+  grid-column: 1 / -1;
+}
+
+@container event-rows (min-width: 32rem) {
+  .event-rows .admin-event.event-line {
+    grid-template-columns: 6.5rem 23% minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .event-line .event-line-cover {
+    display: block;
+    width: 100%;
+    aspect-ratio: 2.3 / 1;
+    border-radius: var(--radius-control);
+  }
+
+  .event-line .event-month-prefix {
+    display: inline;
+    text-transform: uppercase;
+  }
+}
+
+@container event-rows (min-width: 50rem) {
+  .event-rows .admin-event.event-line {
+    grid-template-columns: 6.5rem 12% minmax(0, 1fr) 18.5rem;
+    padding-block: var(--space-2);
+    gap: clamp(12px, 1.5cqi, 24px);
+  }
+
+  .event-line > .admin-event-controls {
+    grid-column: auto;
+  }
+}
+
+@container event-rows (min-width: 64rem) {
+  .event-rows .admin-event.event-line {
+    grid-template-columns:
+      min(9%, 8.25rem) min(12.5%, 11.25rem) minmax(0, 1fr)
+      10rem minmax(13rem, 23%);
+  }
+
+  .event-line > .dashboard-publication-badge {
+    display: inline-flex;
+    justify-self: center;
+  }
+
+  /* The adjacent badge shows the live state; retain the switch's accessible name. */
+  .event-line .publication-control .switch > span:not(.switch-track) {
+    position: absolute;
+    inset: auto;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}

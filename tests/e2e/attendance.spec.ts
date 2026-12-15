@@ -683,10 +683,12 @@ test("projector removes expired QR after network loss and pause/resume requests 
   page,
 }) => {
   await fixture(page, true);
+  await page.addInitScript(() => localStorage.setItem("hsv.admin.theme:admin", "dark"));
   await page.goto("/hsv/admin/attendance/design-fixture/display");
-  await expect(
-    page.getByRole("img", { name: "QR điểm danh hiện tại" }),
-  ).toBeVisible();
+  const qr = page.getByRole("img", { name: "QR điểm danh hiện tại" });
+  await expect(qr).toBeVisible();
+  await expect(qr.locator("rect")).toHaveCSS("fill", "rgb(255, 255, 255)");
+  await expect(qr.locator("path")).toHaveCSS("fill", "rgb(0, 0, 0)");
   await page.getByRole("button", { name: "Tạm dừng trình chiếu" }).click();
   await expect(
     page.getByRole("img", { name: "QR điểm danh hiện tại" }),

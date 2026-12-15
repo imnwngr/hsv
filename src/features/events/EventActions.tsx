@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ClipboardList,
@@ -15,9 +15,11 @@ import type { AttendanceMethods } from "../attendance/model";
 import { useAdminRole } from "../admin/Auth";
 import { allowed } from "../admin/permissions";
 import { eventPath, invitationUrl } from "../../lib/domain";
+import { DuplicateEventButton } from "./DuplicateEventButton";
+import { useEventMutations } from "./dashboard/EventMutations";
 
-// Disabled native controls cannot be activated. Also retain focus on the
-// disclosure when a touch lands on the icon inside a disabled item.
+// Disabled native controls cannot be activated. Keep the disclosure focused
+// when a touch lands on the icon inside a disabled item.
 function ignoreDisabledAction(event: React.SyntheticEvent) {
   if (
     event.target instanceof Element &&
@@ -28,17 +30,68 @@ function ignoreDisabledAction(event: React.SyntheticEvent) {
   }
 }
 
+function useActionDisclosure() {
+  const disclosure = useRef<HTMLDetailsElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  useLayoutEffect(() => {
+    const details = disclosure.current;
+    const menu = panel.current;
+    const trigger = details?.querySelector("summary");
+    if (!open || !details || !menu || !trigger) return;
+
+    // Position only the open menu; a long action list can scroll separately.
+    function place() {
+      const rect = trigger!.getBoundingClientRect();
+      const margin = 8;
+      const height = window.visualViewport?.height ?? window.innerHeight;
+      const width = document.documentElement.clientWidth;
+      const above = rect.top - 2 * margin;
+      const below = height - rect.bottom - 2 * margin;
+      const up = below < menu!.scrollHeight && above > below;
+      menu!.style.maxHeight = `${Math.max(96, Math.min(height - 2 * margin, up ? above : below))}px`;
+      menu!.style.top = `${Math.max(margin, Math.min(height - menu!.offsetHeight - margin, up ? rect.top - menu!.offsetHeight - margin : rect.bottom + margin))}px`;
+      menu!.style.left = `${Math.max(margin, Math.min(width - margin, rect.right) - menu!.offsetWidth)}px`;
+    }
+    function dismiss(e: PointerEvent) {
+      if (e.target instanceof Node && !details!.contains(e.target))
+        details!.open = false;
+    }
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(menu);
+    observer.observe(trigger);
+    document.addEventListener("pointerdown", dismiss);
+    window.addEventListener("resize", place);
+    window.visualViewport?.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("pointerdown", dismiss);
+      window.removeEventListener("resize", place);
+      window.visualViewport?.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open]);
+
+  function close() {
+    if (!disclosure.current?.open) return;
+    disclosure.current.open = false;
+    disclosure.current.querySelector("summary")?.focus({ preventScroll: true });
+  }
+  return { disclosure, panel, setOpen, close };
+}
+
 export function EventActions({
   event,
   methods,
-  onDelete,
 }: {
   event: DashboardEvent;
   methods: AttendanceMethods;
-  onDelete?: () => void;
 }) {
   const role = useAdminRole();
   const canEdit = allowed(role, "edit");
+  const { busy, requestDelete } = useEventMutations(event);
   const results = (
     <>
       <ClipboardList size={17} aria-hidden="true" /> Kết quả điểm danh
@@ -50,27 +103,26 @@ export function EventActions({
     </>
   );
   const path = `/admin/attendance/${encodeURIComponent(event.code)}`;
-  const disclosure = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    function dismiss(e: PointerEvent) {
-      if (
-        disclosure.current?.open &&
-        !disclosure.current.contains(e.target as Node)
-      )
-        disclosure.current.open = false;
+  const { disclosure, panel, setOpen, close } = useActionDisclosure();
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(
+        invitationUrl(event.code, undefined, event.event_type),
+      );
+      toast.success("Đã sao chép liên kết");
+    } catch {
+      toast.error("Không thể truy cập clipboard");
     }
-    document.addEventListener("pointerdown", dismiss);
-    return () => document.removeEventListener("pointerdown", dismiss);
-  }, []);
+  }
   return (
     <details
       className="event-actions"
       ref={disclosure}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
       onKeyDown={(e) => {
         if (e.key === "Escape" && disclosure.current?.open) {
           e.preventDefault();
-          disclosure.current.open = false;
-          disclosure.current.querySelector("summary")?.focus();
+          close();
         }
       }}
       onBlur={(e) => {
@@ -81,11 +133,11 @@ export function EventActions({
           e.currentTarget.open = false;
       }}
     >
-      <summary aria-label={`Thao tác cho ${event.title}`}>
-        <MoreHorizontal size={18} aria-hidden="true" />
-        <span className="action-label">Thao tác</span>
+      <summary aria-label={`Thao tác cho ${event.title}`} title="Thao tác">
+        <MoreHorizontal size={20} aria-hidden="true" />
       </summary>
       <div
+        ref={panel}
         className="event-actions-panel"
         onPointerDownCapture={ignoreDisabledAction}
         onClickCapture={ignoreDisabledAction}
@@ -93,17 +145,7 @@ export function EventActions({
         <Link to={eventPath(event.code, event.event_type)}>
           <ExternalLink size={17} aria-hidden="true" /> Xem sự kiện
         </Link>
-        <button
-          type="button"
-          onClick={() =>
-            void navigator.clipboard
-              .writeText(invitationUrl(event.code, undefined, event.event_type))
-              .then(
-                () => toast.success("Đã sao chép liên kết"),
-                () => toast.error("Không thể truy cập clipboard"),
-              )
-          }
-        >
+        <button type="button" onClick={copyLink}>
           <Copy size={17} aria-hidden="true" /> Sao chép link
         </button>
         {event.event_type !== "congratulation" && (
@@ -130,21 +172,20 @@ export function EventActions({
             )}
           </>
         )}
+        <DuplicateEventButton
+          event={event}
+          disabled={!canEdit}
+          onSuccess={close}
+        />
         <button
           type="button"
           className={canEdit ? "danger-text" : "danger-text permission-muted"}
-          disabled={!canEdit || !onDelete}
-          onClick={
-            !canEdit || !onDelete
-              ? undefined
-              : () => {
-                  if (disclosure.current) {
-                    disclosure.current.open = false;
-                    disclosure.current.querySelector("summary")?.focus();
-                  }
-                  onDelete();
-                }
-          }
+          disabled={!canEdit || busy}
+          onClick={() => {
+            if (!canEdit || busy) return;
+            close();
+            requestDelete(event);
+          }}
         >
           <Trash2 size={17} aria-hidden="true" /> Xóa sự kiện
         </button>

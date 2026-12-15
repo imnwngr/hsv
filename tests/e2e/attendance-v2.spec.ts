@@ -86,6 +86,11 @@ async function setup(
           methods,
           staff_state: "open",
           staff_verification: gate,
+          // Extra fields must be discarded by the Staff listing projection.
+          venue_name: "Private fixture venue",
+          address: "Private fixture address",
+          description: "Private fixture notes",
+          venue_image_path: "private/venue.svg",
         },
       ],
     }),
@@ -159,11 +164,6 @@ for (const role of ["admin", "editor", "staff"] as const) {
         row.getByRole("button", { name: /Chỉnh sửa/ }),
         isMobile,
       );
-      await deniedControl(
-        page,
-        row.getByRole("button", { name: "Nhân bản" }),
-        isMobile,
-      );
       await deniedControl(page, row.getByRole("switch"), isMobile);
       await deniedControl(
         page,
@@ -175,7 +175,6 @@ for (const role of ["admin", "editor", "staff"] as const) {
         row.getByRole("link", { name: /Chỉnh sửa/ }),
       ).toHaveAttribute("href", configUrl);
       await expect(row.getByRole("switch")).toBeEnabled();
-      await expect(row.getByRole("button", { name: "Nhân bản" })).toBeEnabled();
     }
     for (const width of isMobile ? [390] : [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 910 });
@@ -189,9 +188,10 @@ for (const role of ["admin", "editor", "staff"] as const) {
         "Quét QR sinh viên",
         "Trình chiếu QR",
         "Kết quả điểm danh",
+        "Nhân bản",
         "Xóa sự kiện",
       ]);
-      await expect(panel.locator("svg")).toHaveCount(6);
+      await expect(panel.locator("svg")).toHaveCount(7);
       if (!isMobile) await picture(page, role + "-menu", panel);
       if (role === "editor") {
         await deniedControl(
@@ -209,6 +209,7 @@ for (const role of ["admin", "editor", "staff"] as const) {
         for (const name of [
           "Trình chiếu QR",
           "Kết quả điểm danh",
+          "Nhân bản",
           "Xóa sự kiện",
         ]) {
           if (!(await panel.isVisible())) await summary.click();
@@ -219,6 +220,9 @@ for (const role of ["admin", "editor", "staff"] as const) {
           );
         }
       } else {
+        await expect(
+          panel.getByRole("button", { name: "Nhân bản" }),
+        ).toBeEnabled();
         await expect(
           panel.getByRole("link", { name: "Kết quả điểm danh" }),
         ).toHaveAttribute("href", resultsUrl);
@@ -240,6 +244,69 @@ for (const role of ["admin", "editor", "staff"] as const) {
     ).toEqual([]);
     if (role === "staff") expect(calls).not.toContain("events");
     expect((await fixtureDeviceCalls(page)).cameraStarts).toBe(0);
+  });
+
+  test(`R05: list and split preserve ${role} permissions and data boundaries`, async ({
+    page,
+  }) => {
+    const { calls, writes } = await setup(page, role);
+    const storage: string[] = [];
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.startsWith("/storage/")) storage.push(path);
+    });
+    await page.goto("/hsv/admin/");
+    const row = page.locator(`[data-event-code="${event.code}"]`);
+    const detail = page.getByRole("region", { name: "Chi tiết sự kiện" });
+    const scan = { name: "Quét QR sinh viên" };
+    const checkScanner = async (scope: Locator) => {
+      if (role === "editor")
+        await expect(scope.getByRole("button", scan)).toBeDisabled();
+      else
+        await expect(scope.getByRole("link", scan)).toHaveAttribute(
+          "href",
+          resultsUrl + "/scan",
+        );
+    };
+    for (const name of ["Dạng danh sách", "Danh sách và chi tiết"]) {
+      await page.getByRole("button", { name, exact: true }).click();
+      const split = name === "Danh sách và chi tiết";
+      await expect(row.getByRole("switch")).toBeEnabled({
+        enabled: role !== "staff",
+      });
+      if (split) {
+        await row.getByRole("button", { name: /Xem chi tiết/ }).click();
+        await expect(detail).toContainText(event.title);
+        await checkScanner(detail);
+      }
+      const scope = split ? detail : row;
+      if (role === "staff") {
+        await expect(scope.getByRole("switch")).toBeDisabled();
+        await expect(
+          scope.getByRole("button", { name: "Chỉnh sửa" }),
+        ).toBeDisabled();
+        await expect(page.locator('a[href*="/admin/edit/"]')).toHaveCount(0);
+        await expect(page.locator("body")).not.toContainText("Private fixture");
+        await expect(scope.locator(".dashboard-cover img")).toHaveCount(0);
+      } else {
+        await expect(
+          scope.getByRole("link", { name: "Chỉnh sửa" }),
+        ).toHaveAttribute("href", configUrl);
+      }
+      await scope.locator("summary").click();
+      const panel = scope.locator(".event-actions-panel");
+      await expect(panel).toBeVisible();
+      await checkScanner(panel);
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+    }
+    if (role === "staff") {
+      expect(calls).toContain("attendance_staff_events");
+      expect(calls).not.toContain("events");
+      expect(calls).not.toContain("get_event_v110");
+      expect(storage).toEqual([]);
+    }
+    expect(writes).toEqual([]);
   });
 }
 

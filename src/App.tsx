@@ -34,9 +34,10 @@ export const router = createBrowserRouter(
       ),
       children: [
         { index: true, element: <Home /> },
-        { path: "admin/login", element: <Login /> },
+        { path: "admin/login", handle: "admin-auth", element: <Login /> },
         {
           path: "auth/accept",
+          handle: "admin-auth",
           element: (
             <Suspense fallback={<Loading />}>
               <AcceptInvitation />
@@ -45,6 +46,7 @@ export const router = createBrowserRouter(
         },
         {
           path: "auth/callback",
+          handle: "admin-auth",
           element: (
             <Suspense fallback={<Loading />}>
               <AcceptInvitation />
@@ -53,6 +55,7 @@ export const router = createBrowserRouter(
         },
         {
           element: <AdminGuard />,
+          handle: "admin",
           children: [
             { path: "admin", element: <Dashboard /> },
             {
@@ -69,6 +72,7 @@ export const router = createBrowserRouter(
               children: [
                 {
                   path: "admin/attendance/:eventCode/display",
+                  handle: "projector",
                   element: (
                     <Suspense fallback={<Loading />}>
                       <AttendanceDisplay />

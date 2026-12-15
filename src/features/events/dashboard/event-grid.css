@@ -1,0 +1,84 @@
+/* Keep the width of a single result identical to that of a full row.
+   The 30% floor caps the desktop grid at three tracks. */
+.admin-list.event-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(19rem, 30%)), 1fr)
+  );
+  gap: clamp(16px, 1.75vw, 26px);
+  border: 0;
+  background: transparent;
+}
+
+.event-grid .admin-event.event-grid-card {
+  --card-inset: clamp(12px, 1.4vw, 20px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-soft);
+  transition: border-color var(--motion-fast);
+}
+
+.event-grid .event-grid-card:is(:hover, :focus-within) {
+  border-color: var(--border-strong);
+}
+
+.event-grid .event-grid-card[aria-current] {
+  border-color: var(--brand);
+}
+
+.event-grid-card .event-grid-cover {
+  flex: none;
+  width: 100%;
+  aspect-ratio: 2.8 / 1;
+  border-radius: calc(var(--radius-panel) - 1px);
+}
+
+.event-grid-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--card-inset) var(--space-3);
+}
+
+.event-grid-body .event-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(1.125rem, 1.45vw, 1.375rem);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+}
+
+.event-grid-body .admin-event-date {
+  margin: 0;
+}
+
+.event-grid-metadata {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.event-grid-body .event-code {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-caption);
+  color: var(--muted);
+}
+
+.event-grid-footer {
+  margin-inline: var(--card-inset);
+  padding-block: 5px;
+  border-block-start: 1px solid var(--border);
+}

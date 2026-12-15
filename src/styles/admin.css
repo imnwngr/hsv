@@ -1,8 +1,8 @@
-.site-admin {
-  background: var(--paper);
-}
 .site-admin [data-sonner-toaster][data-sonner-theme] {
   font-family: var(--font-sans);
+  --normal-bg: var(--surface-raised);
+  --normal-text: var(--ink);
+  --normal-border: var(--border);
   --success-bg: var(--success-soft);
   --success-text: var(--success);
   --success-border: var(--success);
@@ -15,9 +15,6 @@
   --info-bg: var(--selected);
   --info-text: var(--brand);
   --info-border: var(--brand);
-}
-.site-admin > main {
-  max-width: 1600px;
 }
 .site-admin [data-sonner-toast][data-styled="true"] {
   min-height: 64px;
@@ -53,136 +50,13 @@
   outline: 2px solid currentColor;
   outline-offset: -4px;
 }
-.site-admin .site-header {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  background: var(--paper);
-  max-width: 1600px;
-  min-height: 80px;
-}
-.site-admin .site-footer {
-  display: none;
-}
-.admin-shell {
-  display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  gap: 3rem;
-  align-items: start;
-}
-.admin-sidebar {
-  position: sticky;
-  top: 80px;
-  height: calc(100svh - 80px);
-  min-height: 450px;
-  border-right: 1px solid var(--border);
-  padding: 2rem 1.25rem 2rem 0;
-  display: flex;
-  flex-direction: column;
-}
-.admin-sidebar > .section-label {
-  font-size: 0.75rem;
-  margin-top: 0;
-}
-.admin-navigation {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.5rem;
-  padding-block: 1rem;
-}
-.admin-navigation a,
-.admin-navigation button {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  justify-content: start;
-  padding: 0.75rem;
-  font-size: 0.8125rem;
-  min-height: 48px;
-  border-radius: var(--radius-control);
-  text-decoration: none;
-  color: var(--muted);
-  background: transparent;
-  border: 1px solid transparent;
-}
-.admin-navigation a svg,
-.admin-navigation button svg {
-  flex-shrink: 0;
-}
-.admin-navigation a.active {
-  color: var(--brand);
-  background: var(--selected);
-  border-color: var(--border);
-  font-weight: 500;
-  box-shadow: inset 3px 0 var(--brand);
-}
-.admin-navigation a:hover,
-.admin-navigation button:enabled:hover {
-  color: var(--brand);
-  background: var(--surface-muted);
-}
-.admin-navigation .admin-logout {
-  margin-top: 1rem;
-  border-top-color: var(--border);
-  border-radius: 0;
-}
-.sidebar-foot {
-  margin-top: auto;
-  color: var(--muted);
-  font-size: 0.75rem;
-}
-.sidebar-foot > span {
-  display: block;
-  font-weight: 500;
-  margin-bottom: 0.5rem;
-}
-.sidebar-foot a {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 44px;
-}
-.admin-workspace {
-  min-width: 0;
-}
-.admin-breadcrumb {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  min-height: 72px;
-  gap: 1rem;
-  color: var(--muted);
-  font-size: 0.75rem;
-  border-bottom: 1px solid var(--border);
-}
-.admin-breadcrumb > span {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-.admin-breadcrumb strong {
-  font-weight: 400;
-  color: var(--ink);
-}
-.admin-drawer-trigger {
-  display: none;
-}
-.admin-drawer {
-  inset: 0 auto 0 0;
-  margin: 0;
-  width: min(350px, calc(100% - 32px));
-  max-height: 100svh;
-  height: 100svh;
-  border-radius: 0;
-  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
-}
 .admin {
   padding-block: 2rem 4rem;
 }
 .admin h1,
 .editor h1 {
-  font-size: clamp(1.85rem, 3vw, 2.5rem);
+  font-weight: 600;
+  font-size: clamp(1.85rem, 3vw, 2.25rem);
   margin-top: 0.5rem;
 }
 .admin .section-label {
@@ -212,234 +86,6 @@
   font-size: var(--text-small);
   margin: 0.5rem 0 0;
 }
-.admin-list {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
-  background: var(--surface);
-}
-.admin-event {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 1.5rem;
-  align-items: center;
-  padding: 1.25rem 1.5rem;
-  border-bottom: 1px solid var(--border);
-}
-.admin-event:last-child {
-  border-bottom: 0;
-}
-.admin-event-content {
-  min-width: 0;
-}
-.admin-event-heading {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
-  align-items: center;
-  font-size: var(--text-caption);
-  color: var(--muted);
-}
-.event-type-label {
-  color: var(--brand);
-  font-weight: 500;
-}
-.event-copy-label,
-.event-attendance-label {
-  padding-inline: 0.5rem;
-  border-inline-start: 1px solid var(--border-strong);
-}
-.admin-event h2 {
-  font-size: 1.125rem;
-  line-height: 1.5;
-  margin: 0.375rem 0;
-  letter-spacing: -0.01em;
-}
-.admin-event h2 a {
-  color: var(--ink);
-  text-decoration: none;
-  text-underline-offset: 4px;
-}
-.admin-event h2 a:hover {
-  color: var(--brand);
-  text-decoration: underline;
-}
-.admin-event-date {
-  display: flex;
-  gap: 0.5rem;
-  align-items: start;
-  color: var(--muted);
-  font-size: var(--text-caption);
-  margin: 0.375rem 0;
-}
-.admin-event-date svg {
-  flex-shrink: 0;
-  margin-top: 3px;
-}
-.event-code {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: 0.75rem;
-  color: var(--muted);
-  margin: 0.25rem 0 0;
-}
-.admin-event-controls {
-  display: grid;
-  justify-items: end;
-  gap: 0.75rem;
-  max-width: 24rem;
-}
-.admin-event-controls .switch {
-  padding-inline: 0;
-}
-.admin-event-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: start;
-  gap: 0.5rem;
-}
-.admin-event-actions :is(button, a, summary) {
-  font-size: var(--text-caption);
-}
-.admin-event-actions > :is(a, button) {
-  padding-inline: 0.75rem;
-}
-.duplicate-event {
-  min-width: 0;
-  max-width: 100%;
-}
-.duplicate-event > button {
-  padding-inline: 0.75rem;
-}
-.duplicate-event .field-error {
-  max-width: 23ch;
-  margin: 0.5rem 0 0;
-}
-.event-actions {
-  position: relative;
-}
-.event-actions summary {
-  display: flex;
-  gap: 0.375rem;
-  align-items: center;
-  justify-content: center;
-  padding: 0.5rem 0.75rem;
-  min-height: 44px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  color: var(--brand);
-  cursor: pointer;
-  list-style: none;
-}
-.event-actions summary::-webkit-details-marker {
-  display: none;
-}
-.event-actions summary:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 4px;
-}
-.event-actions[open] summary {
-  background: var(--selected);
-  border-color: var(--brand);
-}
-.event-actions-panel {
-  position: absolute;
-  z-index: 10;
-  inset-inline-end: 0;
-  top: calc(100% + 0.5rem);
-  width: 230px;
-  max-width: calc(100vw - 2 * var(--gutter));
-  padding: 0.375rem;
-  display: grid;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-panel);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-paper);
-}
-.event-actions-panel small {
-  display: block;
-  padding: 0.5rem 0.75rem;
-  color: var(--muted);
-  font-size: var(--text-caption);
-}
-.event-actions-panel :is(button, a) {
-  font-weight: 500;
-  text-align: left;
-  display: flex;
-  align-items: center;
-  justify-content: start;
-  gap: 0.75rem;
-  padding: 0.625rem 0.75rem;
-  min-height: 44px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--brand);
-  text-decoration: none;
-}
-.event-actions-panel :is(button:enabled, a):hover {
-  color: var(--brand);
-  background: var(--selected);
-}
-.event-actions-panel .danger-text {
-  color: var(--danger);
-  margin-top: 0.375rem;
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-}
-.event-actions-panel .danger-text:enabled:hover {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-@media (max-width: 1280px) {
-  .admin-event {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.75rem;
-  }
-  .admin-event-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: start;
-    justify-content: space-between;
-    max-width: none;
-  }
-}
-@media (max-width: 600px) {
-  .event-dashboard .section-head {
-    align-items: start;
-    gap: 1rem;
-  }
-  .event-dashboard h1 {
-    font-size: 1.75rem;
-  }
-  .admin-event {
-    padding: 1rem;
-  }
-  .admin-event-controls {
-    display: grid;
-    justify-items: start;
-    justify-content: stretch;
-    gap: 0.5rem;
-  }
-  .admin-event-actions {
-    width: 100%;
-  }
-  .admin-event-actions > :is(a, button) {
-    flex: 1;
-    justify-content: center;
-  }
-  .admin-event-actions > :is(a, button) svg,
-  .admin-event-actions .edit-invitations-label,
-  .event-actions .action-label {
-    display: none;
-  }
-  .event-actions summary {
-    width: 44px;
-    padding: 0;
-  }
-  .event-actions {
-    margin-inline-start: auto;
-  }
-}
 .login-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -448,19 +94,17 @@
   max-width: 1100px;
   align-items: center;
 }
-.login-art .paper-art {
-  min-height: 560px;
-}
 .login {
   max-width: 440px;
   width: 100%;
   margin: 0 auto;
-  padding: 2rem 0;
-  border: 0;
-  background: transparent;
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+  box-shadow: var(--shadow-soft);
 }
 .login h1 {
-  font-size: clamp(2rem, 3vw, 3rem);
+  font-size: clamp(1.75rem, 2.4vw, 2.25rem);
+  margin-block: 0.5rem;
+  font-weight: 600;
 }
 .login > p {
   color: var(--muted);
@@ -527,12 +171,6 @@
   color: var(--brand);
   text-decoration: underline;
   text-underline-offset: 5px;
-}
-.publication-control {
-  min-width: 0;
-}
-.publication-control > [role="status"] {
-  font-size: 0.8125rem;
 }
 .editor form > fieldset {
   padding: clamp(16px, 2vw, 24px);
@@ -817,8 +455,8 @@ html:has(.dirty-save-bar) {
 }
 .directory-editor {
   position: sticky;
-  top: 1rem;
-  max-height: calc(100svh - 2rem);
+  top: calc(var(--admin-header-height) + 1rem);
+  max-height: calc(100svh - var(--admin-header-height) - 2rem);
   overflow-y: auto;
 }
 .directory-editor h2 {
@@ -853,20 +491,6 @@ html:has(.dirty-save-bar) {
   margin-bottom: 0;
 }
 @media (max-width: 1100px) {
-  .admin-shell {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-  .admin-sidebar {
-    display: none;
-  }
-  .admin-drawer-trigger {
-    display: inline-flex;
-    font-size: 0.75rem;
-  }
-  .admin-breadcrumb {
-    min-height: 68px;
-  }
   .admin {
     padding-top: 1.5rem;
   }
@@ -929,14 +553,6 @@ html:has(.dirty-save-bar) {
   }
   .toolbar > label {
     min-width: 100%;
-  }
-  .admin-breadcrumb {
-    gap: 0.75rem;
-  }
-  .admin-breadcrumb > span {
-    justify-content: end;
-    gap: 0.35rem;
-    font-size: 0.6875rem;
   }
   .editor-nav {
     display: flex;

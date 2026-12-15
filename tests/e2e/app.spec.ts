@@ -394,7 +394,6 @@ test("guest directory edits and primary invitation only (mock API)", async ({
 });
 test("login and logout require authentication (mock API)", async ({
   page,
-  isMobile,
 }) => {
   await backend(page);
   let completeAuth!: () => void;
@@ -443,8 +442,7 @@ test("login and logout require authentication (mock API)", async ({
   await expect(
     page.getByRole("link", { name: "Thêm sự kiện", exact: true }),
   ).toBeVisible();
-  if (isMobile)
-    await page.getByRole("button", { name: "Điều hướng", exact: true }).click();
+  await page.getByRole("button", { name: /^Tài khoản(?:\s|$)/ }).click();
   await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Đăng nhập", exact: true }),
@@ -561,7 +559,7 @@ test("v1.1 directory autosave rollback and selected state (mock API)", async ({
     await page
       .getByRole("button", { name: "Danh sách khách mời", exact: true })
       .click();
-  const toggle = page.getByRole("switch");
+  const toggle = page.getByRole("switch", { name: /Nguyễn Hoàng Viện/ });
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await page.route("**/rest/v1/guests?**", async (r) => {
     if (r.request().method() === "PATCH")
@@ -1167,12 +1165,17 @@ test("guest directory compact/full, dirty guard, reorder and reload (mock API)",
     await page.setViewportSize({ width: 1280, height: 600 });
     await expect(page.getByText("14 khách mời")).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 380));
-    await expect
-      .poll(
-        async () =>
-          (await page.locator(".directory-editor").boundingBox())?.y ?? 999,
-      )
-      .toBeLessThan(30);
+    // The sticky editor must remain directly below the sticky navigation,
+    // with the same maximum gap as before and no area hidden underneath it.
+    await expect(async () => {
+      const header = await page.locator(".admin-topbar").boundingBox();
+      const editor = await page.locator(".directory-editor").boundingBox();
+      expect(header).not.toBeNull();
+      expect(editor).not.toBeNull();
+      const gap = editor!.y - (header!.y + header!.height);
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(30);
+    }).toPass({ timeout: 5000 });
     await page.evaluate(() => window.scrollTo(0, 0));
   }
   await page.screenshot({
@@ -1840,8 +1843,8 @@ for (const role of ["admin", "editor"])
       const nav = page.getByRole("navigation", { name: "Quản trị" });
       await expect(nav.getByRole("link")).toHaveText([
         "Sự kiện",
-        "Danh bạ khách mời",
-        "Quản lý vai trò",
+        "Danh bạ",
+        "Phân quyền",
       ]);
       if (
         await page

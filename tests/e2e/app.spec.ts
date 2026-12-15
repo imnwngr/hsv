@@ -442,7 +442,7 @@ test("login and logout require authentication (mock API)", async ({
   await expect(
     page.getByRole("link", { name: "Thêm sự kiện", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Tài khoản", exact: true }).click();
+  await page.getByRole("button", { name: /^Tài khoản(?:\s|$)/ }).click();
   await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Đăng nhập", exact: true }),

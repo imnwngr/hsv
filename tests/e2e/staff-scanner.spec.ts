@@ -284,7 +284,7 @@ test("R11/Q02/Q10: deep link, reload, event switch, logout, editor login clear s
   await renderFixtureQr(page, false);
   await button(page, "Quét lại").click();
   await expect(page.getByText(/Đưa QR cá nhân/)).toBeVisible();
-  await button(page, "Tài khoản").click();
+  await page.getByRole("button", { name: /^Tài khoản(?:\s|$)/ }).click();
   await button(page, "Đăng xuất").click();
   await expect(page).toHaveURL(/\/admin\/login$/);
   await stopped(page);

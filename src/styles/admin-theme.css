@@ -61,6 +61,10 @@ body:has(.site-admin[data-admin-theme="dark"]) .directory-drag-overlay {
 .site-admin {
   min-height: 100svh;
 }
+.site-admin:has(.event-dashboard) {
+  --container: 1600px;
+  --gutter: clamp(16px, 1.6vw, 26px);
+}
 .site.site-admin > main {
   display: flow-root;
   max-width: none;

@@ -5,9 +5,20 @@ import {
 } from "../hooks/useEventTheme";
 import { themeStyle } from "../lib/eventTheme";
 import { ArrowUpRight, Menu, X } from "lucide-react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useMatches,
+} from "react-router-dom";
 import { Loading } from "./Feedback";
 import { HsvLogo } from "./HsvLogo";
+import {
+  AdminSurface,
+  AdminBrand,
+  ThemeSwitch,
+} from "../features/admin/AdminTheme";
 
 export function SiteLayout() {
   const [eventTheme, setEventTheme] = useState<RouteEventTheme | null>(null);
@@ -15,12 +26,13 @@ export function SiteLayout() {
   const menu = useRef<HTMLDialogElement>(null);
   const main = useRef<HTMLElement>(null);
   const previous = useRef(location.pathname);
-  const isAdmin =
-    location.pathname.startsWith("/admin") &&
-    location.pathname !== "/admin/login";
+  // A public event code may also start with "admin" or "auth".
+  const matches = useMatches();
+  const isAuth = matches.some(({ handle }) => handle === "admin-auth");
+  const isAdmin = isAuth || matches.some(({ handle }) => handle === "admin");
+  const projector = matches.some(({ handle }) => handle === "projector");
   const isInvitation =
-    !location.pathname.startsWith("/admin") &&
-    !location.pathname.startsWith("/auth") &&
+    !isAdmin &&
     (location.pathname.split("/").filter(Boolean).length === 3 ||
       (location.pathname.split("/").filter(Boolean).length === 2 &&
         !/^\/(thiep-moi|thiep-chuc)\//.test(location.pathname)));
@@ -33,10 +45,49 @@ export function SiteLayout() {
       previous.current = location.pathname;
     }
   }, [location.pathname, location.hash]);
+  if (projector)
+    return (
+      <div className="site">
+        <main ref={main} id="main" tabIndex={-1}>
+          <Suspense fallback={<Loading />}>
+            <Outlet />
+          </Suspense>
+        </main>
+      </div>
+    );
+  if (isAdmin) {
+    return (
+      <AdminSurface>
+        {isAuth && (
+          <>
+            <a className="skip-link" href="#main">
+              Đến nội dung chính
+            </a>
+            <header className="site-header admin-topbar">
+              <div className="admin-topbar-inner">
+                <AdminBrand />
+                <ThemeSwitch />
+              </div>
+            </header>
+          </>
+        )}
+        <main
+          ref={main}
+          id="main"
+          tabIndex={-1}
+          className={isAuth ? "admin-auth" : undefined}
+        >
+          <Suspense fallback={<Loading />}>
+            <Outlet />
+          </Suspense>
+        </main>
+      </AdminSurface>
+    );
+  }
   return (
     <EventThemeContext value={setEventTheme}>
       <div
-        className={`site ${isAdmin ? "site-admin" : ""} ${isInvitation ? "site-invitation" : ""}`}
+        className={`site ${isInvitation ? "site-invitation" : ""}`}
         style={
           eventTheme?.locationKey === location.key
             ? themeStyle(eventTheme.theme)

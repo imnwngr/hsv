@@ -139,11 +139,11 @@ function AccountMenu() {
         type="button"
         className="admin-account-trigger"
         ref={trigger}
-        aria-label="Tài khoản"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen(!open)}
       >
+        <span className="sr-only">Tài khoản </span>
         <span className="admin-avatar" aria-hidden="true">
           {initials}
         </span>

@@ -1,9 +1,20 @@
+/* Match the scroll canvas during mobile overscroll and full-page capture.
+   Only the current management route can opt into these colors. */
+:root:has(.site-admin[data-admin-theme="light"]),
+.site-admin[data-admin-theme="light"] {
+  --paper: #faf8f3;
+}
+:root:has(.site-admin[data-admin-theme="dark"]),
+.site-admin[data-admin-theme="dark"] {
+  --paper: #11131b;
+  color-scheme: dark;
+}
+
 /* The admin shell owns these tokens. Public routes and projection are siblings,
    not descendants. The directory drag overlay is portalled directly into body. */
 .site-admin[data-admin-theme],
 body:has(.site-admin[data-admin-theme]) .directory-drag-overlay {
   color-scheme: light;
-  --paper: #faf8f3;
   --surface: #fff;
   --surface-raised: #fff;
   --surface-muted: #f1f3ef;
@@ -32,7 +43,6 @@ body:has(.site-admin[data-admin-theme]) .directory-drag-overlay {
 .site-admin[data-admin-theme="dark"],
 body:has(.site-admin[data-admin-theme="dark"]) .directory-drag-overlay {
   color-scheme: dark;
-  --paper: #11131b;
   --surface: #1b1d27;
   --surface-raised: #252735;
   --surface-muted: #222431;
@@ -336,7 +346,13 @@ body:has(.site-admin[data-admin-theme="dark"]) .directory-drag-overlay {
   .admin-brand .organization-logo {
     width: 36px;
   }
-  .admin-identity,
+  .admin-identity {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
   .admin-account-trigger > svg,
   .admin-account::before {
     display: none;

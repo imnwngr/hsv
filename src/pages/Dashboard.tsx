@@ -168,32 +168,32 @@ export default function Dashboard() {
             showReset={false}
             years={years}
           />
-          <ViewModeSwitcher mode={mode} onChange={changeMode} />
         </div>
-      </div>
-      <div className="list-context">
-        <p className="result-count" role="status">
-          {!query.isPending && !query.error
-            ? `${filtered.length} sự kiện${hasFilters ? " phù hợp" : " trong danh sách"}`
-            : ""}
-        </p>
-        {hasFilters && (
-          <button
-            type="button"
-            className="secondary filter-reset"
-            onClick={clearFilters}
-          >
-            Xóa bộ lọc
-          </button>
-        )}
-        <p>
-          Ngày bắt đầu: mới nhất trước
-          {canEdit && (
-            <span className="filter-date-note">
-              Thiệp chúc lọc theo ngày tạo
-            </span>
+        <ViewModeSwitcher mode={mode} onChange={changeMode} />
+        <div className="list-context">
+          <p className="result-count" role="status">
+            {!query.isPending && !query.error
+              ? `${filtered.length} sự kiện${hasFilters ? " phù hợp" : " trong danh sách"}`
+              : ""}
+          </p>
+          {hasFilters && (
+            <button
+              type="button"
+              className="secondary filter-reset"
+              onClick={clearFilters}
+            >
+              Xóa bộ lọc
+            </button>
           )}
-        </p>
+          <p>
+            Ngày bắt đầu: mới nhất trước
+            {canEdit && (
+              <span className="filter-date-note">
+                Thiệp chúc lọc theo ngày tạo
+              </span>
+            )}
+          </p>
+        </div>
       </div>
       <EventMutationsProvider>
         {query.isPending ? (

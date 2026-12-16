@@ -23,13 +23,13 @@ function statusMatches(event: ClubEvent, now: number, view: string) {
   return !view || status === view;
 }
 
-function firstWeek(today: string, month: string, year: string) {
+function firstDay(today: string, month: string, year: string) {
   const yyyy = year || today.slice(0, 4);
   const mm = month ? month.padStart(2, "0") : today.slice(5, 7);
   const first = yyyy + "-" + mm + "-01";
-  return mondayFor(
-    validDay(first) && first.slice(0, 7) !== today.slice(0, 7) ? first : today,
-  );
+  return validDay(first) && first.slice(0, 7) !== today.slice(0, 7)
+    ? first
+    : today;
 }
 
 export function usePublicEvents() {
@@ -44,9 +44,11 @@ export function usePublicEvents() {
   const selectedDay = validDay(day) ? day : "";
   const [week, setWeek] = useState("");
   const today = dayKey(now);
-  const weekStart = selectedDay
-    ? mondayFor(selectedDay)
-    : week || firstWeek(today, month, year);
+  // Keep the banner on the filtered month when its first week begins
+  // in the previous month. Manual navigation then uses the visible week.
+  const calendarAnchor =
+    selectedDay || (week ? "" : firstDay(today, month, year));
+  const weekStart = calendarAnchor ? mondayFor(calendarAnchor) : week;
   const published = useMemo(
     () => (query.data ?? []).filter((event) => event.status === "published"),
     [query.data],
@@ -91,8 +93,10 @@ export function usePublicEvents() {
   }
   return {
     now,
+    calendarAnchor,
     weekStart,
     setWeekStart(start: string) {
+      if (!validDay(start)) return;
       setWeek(start);
       if (selectedDay) change(filters.setDay, "");
     },

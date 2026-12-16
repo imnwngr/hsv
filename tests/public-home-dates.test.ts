@@ -44,6 +44,8 @@ describe("public calendar in Ho Chi Minh City time", () => {
     for (const value of [
       "",
       "2026-02-29",
+      "0000-01-01",
+      "9999-12-31",
       "2026-05",
       "2026-1-1",
       "10/20/26",

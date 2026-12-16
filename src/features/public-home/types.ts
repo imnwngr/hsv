@@ -15,6 +15,7 @@ export interface PublicThemeProps {
   loadMore: ReactNode;
   selectedDay: string;
   setSelectedDay: (day: string) => void;
+  calendarAnchor: string;
   weekStart: string;
   setWeekStart: (day: string) => void;
 }

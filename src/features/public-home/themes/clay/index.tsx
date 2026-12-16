@@ -102,8 +102,8 @@ function ClayCard({
       <Link
         className="clay-card-link"
         to={eventPath(event.code, event.event_type)}
-        aria-label={`Xem chi tiết ${event.title}`}
       >
+        <span className="sr-only">Xem chi tiết</span>
         <div className="clay-figure">
           <img
             src={illustrationFor(event)}

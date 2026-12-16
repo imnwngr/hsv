@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180">
+  <filter id="f" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".72" numOctaves="3" stitchTiles="stitch"/>
+    <feColorMatrix values="0 0 0 0 .33 0 0 0 0 .21 0 0 0 0 .08 0 0 0 .28 -.096"/>
+  </filter>
+  <path fill="#fff" filter="url(#f)" d="M0 0h180v180H0z"/>
+  <path stroke="#54321f" stroke-opacity=".1" fill="none" stroke-width=".8" d="m11 41 2 2m113 45 4-1M63 7h2m22 97 3-2M23 122l1 1m31 40-2 4M106 24l-5 3m48-11 2 1m16 136-1-4m-42-8-1 1M56 62l-4 3m115-11 3 1M19 155h3"/>
+</svg>

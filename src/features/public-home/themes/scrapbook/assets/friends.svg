@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 340" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="sky" x2=".3" y2="1"><stop stop-color="#93cfef"/><stop offset=".62" stop-color="#fff1b7"/><stop offset="1" stop-color="#8bcaa7"/></linearGradient>
+    <linearGradient id="shirt" x1=".15" y1=".08" x2=".6" y2="1"><stop stop-color="#4c99da"/><stop offset=".45" stop-color="#1962b8"/><stop offset="1" stop-color="#0e3d86"/></linearGradient>
+    <linearGradient id="skin" x1=".8" y1="0" x2=".1" y2=".88"><stop stop-color="#fff4c9"/><stop offset=".68" stop-color="#fac493"/><stop offset="1" stop-color="#df8661"/></linearGradient>
+    <linearGradient id="hair" x1="0" x2=".2" y2="1"><stop stop-color="#363145"/><stop offset="1" stop-color="#1b2135"/></linearGradient>
+    <g id="tree">
+      <path d="M-81 18q17-29 48-27 25-21 50-4 32-26 55 14 28 17 22 39 15 31-31 34-2 18-42 8-22 18-39 5-32 15-45-6-28-9-13-32-18-12-5-31" fill="#547c4e"/>
+      <path d="M-66 13q11-30 39-16 12-18 27-12Q30-33 48-5q26-2 31 36-6 8-30 14-15 20-36 12-32 15-51-5-25 9-32-6z" fill="#91b048"/>
+      <path d="m-63 21 8-19 13 14 14-8 5 12-15 19-9-10-11 8M-7 5 6-6l7 3 6 7-11 9-8-2M24 24l15-11 7 9 5-9 12 14-25 9 M-23 40l9-8 6 5 13-9 1 12-21 9M43 61l14-17 9 10-13 8" fill="#cee370"/>
+    </g>
+    <path id="smile" d="M-21 4Q1 12 22 0 1 36-21 4" fill="#b34244"/>
+    <g id="glasses" stroke="#252238" stroke-width="4">
+      <path d="M-51-8Q-25-13-7-5C-6 0-6 21-27 20Q-48 21-51-8ZM7-6Q25-13 51-9 48 15 30 18 5 22 7-6ZM-7-3q7-5 14 0"/>
+      <path d="m-46-4 12-1m49 3 8-3" stroke="#fbfcf7" stroke-width="2.5"/>
+    </g>
+    <g id="pin"><circle r="15" fill="#fcf8dd"/><circle r="10" stroke="#3784c3" stroke-width="5"/><path d="m-4 2 4 4 5-10" stroke="#316eae" stroke-width="3"/></g>
+    <g id="window">
+      <path d="M0 0h51v46H0z" fill="#729ea4"/><path d="M0 0h51v9H0z" fill="#435c75"/>
+      <path d="M26 0 4 46h17L44 0" fill="#c1e1db" opacity=".4"/>
+      <path d="M0 15h51M26 0v46" stroke="#f2ecd4" stroke-width="3"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h480v340H0z"/>
+  <g transform="rotate(-9 82 77)">
+    <path d="M-48 0h270v221H-48z" fill="#faf0d9"/>
+    <use href="#window" x="8" y="7"/><use href="#window" x="69" y="7"/><use href="#window" x="132" y="7"/>
+    <use href="#window" x="8" y="82"/><use href="#window" x="69" y="82"/><use href="#window" x="132" y="82"/>
+    <path d="M-27 62h259v12H-27zm0 73h259v12H-27z" fill="#d4bf9d"/>
+  </g>
+  <path d="M233 94q14-26 44-16 15-30 44 0l34 19z" fill="#fff3cf"/>
+  <use href="#tree" transform="translate(264 121) scale(.7)"/><use href="#tree" transform="translate(456 27) scale(1.37)"/><use href="#tree" transform="translate(-10 -15) scale(1.3)"/>
+  <use href="#tree" transform="translate(52 127) scale(.76)"/>
+  <!-- Tall friend on the right, leaning towards the camera. -->
+  <path fill="url(#shirt)" d="M296 162q15-11 68-27l44-1q42-3 74 34v192H298l-33-93z"/>
+  <path fill="url(#skin)" d="M339 117v41l48 31 13-52-14-41z"/>
+  <path fill="#da865e" d="m338 125 50-13 8 14-33 43-25-9z"/>
+  <path fill="#113e80" d="m334 146 52 44-40-14-4 16-23-38zm65-19-13 63 20-29 22 9-5-35z"/>
+  <path d="m387 190 23 150m-9-119 41-5 6 40-39 9z" stroke="#589edf" stroke-width="2"/>
+  <use href="#pin" x="423" y="235"/>
+  <path d="M421 135q46 19 55 102" stroke="#232f47" stroke-width="24"/>
+  <path d="M419 133q43 24 58 98" stroke="#455176" stroke-width="6"/>
+  <g transform="translate(351 92) rotate(-14)">
+    <path d="M-60-18q-29-31 10-57-1-13 29-13 9-10 31 3Q46-98 60-58 89-37 66 3L47 33l-84 5z" fill="url(#hair)"/>
+    <path d="M-49-30q-10 5-6 31l10 28q14 27 40 33c24 0 42-7 54-25L59 9Q73 10 74-9c-1-9-12-10-16-4q0-44-23-50l-54-5z" fill="url(#skin)"/>
+    <path d="M-51-14-62-36q12-51 75-46 57 5 53 49L55-4 36-34q-19-5-27-19L6-26q-14-3-15-19-10 17-29 21l4-19z" fill="#21273a"/>
+    <path d="M-57-53q18-19 36-15m-26 26q8-18 23-21m10 19q4-27 37-26m1 9q17 3 24 24" stroke="#555064" stroke-width="5"/>
+    <g stroke="#492733" stroke-width="3.5">
+      <path d="M-41-11q12-5 23-2m31-1q11-5 23 1M-36 4q9-7 16-2m34 0q9-7 18 0"/>
+    </g>
+    <use href="#glasses" transform="translate(-3 2)"/>
+    <path d="m-4 6-5 10 5 1" stroke="#d98457" stroke-width="2"/>
+    <path d="M-20 28q21 14 44-3" stroke="#923d42" stroke-width="4"/>
+  </g>
+  <!-- Left friend with a peace sign. -->
+  <path d="M33 186Q5 221-35 216l5 138 225 2 9-110L142 206z" fill="url(#shirt)"/>
+  <path d="M60 106q13-41 74-39 58 6 60 72l-1 174-35-4-32-97q-17 53-27 130l-65-3q38-75 21-145z" fill="url(#hair)"/>
+  <g transform="translate(127 153) rotate(10)">
+    <path d="M-24 44v40l32 43 30-50-7-44" fill="url(#skin)"/>
+    <path fill="#db825e" d="M-20 40h49v23L-5 94l-15-14z"/>
+    <path d="M-60-13C-63 36-19 64-6 61 37 60 55 32 53-24L20-67h-49z" fill="url(#skin)"/>
+    <path d="M-62 0q-9-50 33-75 69-24 83 42l1 24-22-22-5-24-9 21 1-21Q9-20-15-18q10-5 9-26-7 17-28 25l8-21q-8 17-36 40" fill="#242536"/>
+    <path d="M-55-25q11-16 22-23m-11 22q19-20 21-34M-9-53l-8 18m41-24 5 9m11 9 8 20" stroke="#514b59" stroke-width="4"/>
+    <path d="M-39-9q10-6 22-4m30 0q16-4 20 0M-40 7q8-9 20-3m32 0q12-8 21 0" stroke="#492330" stroke-width="4"/>
+    <path d="m-4 2-4 15 5-1" stroke="#d78157" stroke-width="2"/>
+    <use href="#smile" x="-3" y="23"/>
+    <path d="M-20 28q17 4 35-3l-5 7q-14 4-25 1z" fill="#fffce6"/>
+    <path d="M-45 15h12m56-2h12" stroke="#eb865f" opacity=".5" stroke-width="6"/>
+  </g>
+  <path d="M91 213q7 59 23 75l-14-4-15 9-9-61m77-13-39 69 30-12 7 17 20-58z" fill="#103467"/>
+  <path d="M144 270q34-24 27-104l16 74 4 100h-66z" fill="#252438"/>
+  <path d="M-15 202q23-35 42-42l8-6-4-45c-1-9 9-11 12-1l7 32 18-34c7-11 16-4 10 8l-15 30 11 2q9 0 7 11l-3 8c-5 9-12 14-24 17l-19 16-31 33z" fill="url(#skin)"/>
+  <path d="M64 144q-18 6-7 14l17-9m-16 10q4 10 13 4m-17-12q-9 0-14 9" stroke="#da835d" stroke-width="2.5"/>
+  <path d="M0 184q24 15 29 37L0 252" fill="#195bb1"/>
+  <!-- Front and centre: brim, curls and round spectacles. -->
+  <path d="M152 340q11-70 65-85h60l35 11q44 9 49 74z" fill="url(#shirt)"/>
+  <path d="M183 179q-8-32 52-53l56 3q31 35 27 69c0 64 34 51 27 124-41-38-62-27-71-70l-37 19q-5 54-33 69h-30q36-32 9-161" fill="url(#hair)"/>
+  <path d="m234 228-12 44 28 46 30-44-4-45z" fill="url(#skin)"/>
+  <path d="m232 235 45-14v33l-32 32-20-13z" fill="#e0895c"/>
+  <g transform="translate(246 206) rotate(-4)">
+    <path d="M-54-28q-12 40 12 65t47 23Q51 52 55-11l-8-45-89-4z" fill="url(#skin)"/>
+    <path d="M-57 12q12-24 27-38l-4 12q28-21 36-45 23 47 58 62L40-56l-84-8z" fill="#28263b"/>
+    <path d="M-40-6q10-3 20-2m31 0q14-5 24-1M-34 6q7-5 16 0m35-2q6-6 14 0" stroke="#402536" stroke-width="3"/>
+    <path d="m-4 6-3 12 7 1" stroke="#d6865f" stroke-width="2"/>
+    <use href="#glasses" transform="translate(0 3) scale(.94)"/>
+    <use href="#smile" x="1" y="25"/><path d="M-15 30q16 4 31-3l-4 7q-13 3-23 1z" fill="#fffce7"/>
+    <path d="M-68-30q-4-63 53-69 73-9 83 60l17 38q-68-47-171 0z" fill="#fcf0c9"/>
+    <path d="M-70-30q34-24 139-11l3 10q-95-12-148 12z" fill="#e2bd8f"/>
+    <path d="M-86-1q36-25 99-26Q66-25 85-1q-77-27-171 0z" fill="#bd9067"/>
+    <path d="M-41-67q19-21 64-16M-38-41q3-14 10-22" stroke="#fffefa" stroke-width="6"/>
+  </g>
+  <path d="M219 258q8 30 31 60l-32-18-16 14 3-39zm61 3-30 57 28-21 13 10 7-34z" fill="#103d7b"/>
+  <use href="#pin" x="302" y="319"/>
+  <path d="M372 339l-10-33-22-11q-10-7-2-17l5-12c3-9 9-10 19-9l-6-26c-1-7 7-9 11-4l13 26 19 14q10 5 12 30l10 42" fill="url(#skin)"/>
+  <path d="m341 278 18 5m-21 4 18 5m-10-25 20 5" stroke="#dd8c67" stroke-width="3"/>
+  <path d="m370 326 45-14" stroke="#222e45" stroke-width="13"/><circle cx="389" cy="320" r="14" fill="#24405e" stroke="#b5c1cd" stroke-width="4"/>
+</svg>

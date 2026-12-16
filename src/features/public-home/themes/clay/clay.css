@@ -235,11 +235,13 @@
     line-height: 1.19;
     letter-spacing: -0.022em;
     white-space: pre-line;
+    text-wrap: balance;
     overflow-wrap: anywhere;
   }
 
   .clay-card-body {
     display: flex;
+    margin-block-start: auto;
     gap: 0.7rem;
     align-items: end;
     justify-content: space-between;

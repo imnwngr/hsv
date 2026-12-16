@@ -1,0 +1,551 @@
+.public-home[data-theme="scrapbook"] {
+  --sb-ink: #122e5b;
+  --sb-paper: #fff9ee;
+  --sb-fibre: url("./assets/fibre.svg");
+  --sb-script: "HSV Sriracha", "K2D", sans-serif;
+  --sb-width: min(var(--ph-width), 92.2vw, 1420px);
+  background: var(--sb-fibre) var(--sb-paper);
+  color: var(--sb-ink);
+}
+
+.public-home[data-theme="scrapbook"] .sb-hero {
+  overflow: clip;
+  background:
+    linear-gradient(0deg, #7ea4bb59 1px, transparent 1px),
+    linear-gradient(90deg, #7ea4bb59 1px, transparent 1px);
+  background-size: clamp(17px, 1.75vw, 26px) clamp(17px, 1.75vw, 26px);
+}
+
+.public-home[data-theme="scrapbook"] .sb-page {
+  width: var(--sb-width);
+  margin: auto;
+  display: grid;
+  grid-template-columns: 39% 61%;
+  align-items: center;
+}
+
+.public-home[data-theme="scrapbook"] .sb-caption {
+  container-type: inline-size;
+  padding-inline-start: 2.5%;
+  transform: rotate(-4deg);
+  z-index: 1;
+}
+
+.public-home[data-theme="scrapbook"] .sb-caption h1 {
+  position: relative;
+  color: #0e3267;
+  font: 400 20.1cqi/1.065 var(--sb-script);
+  letter-spacing: -0.02em;
+  margin: 0;
+  -webkit-text-stroke: 0.022em;
+}
+.public-home[data-theme="scrapbook"] .sb-caption h1 span {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+}
+.public-home[data-theme="scrapbook"] .sb-caption h1 span:first-child {
+  position: relative;
+  padding-inline-start: 4%;
+  font-size: 1.12em;
+}
+.public-home[data-theme="scrapbook"] .sb-caption h1 span:first-child::after {
+  content: "";
+  position: absolute;
+  inset: 8% -23% 17% 104%;
+  background: center / contain no-repeat url("./assets/rays.svg");
+}
+.public-home[data-theme="scrapbook"] .sb-caption h1::after {
+  content: "";
+  position: absolute;
+  inset: 96% 14% auto 11%;
+  aspect-ratio: 8.6;
+  background: center / 100% no-repeat url("./assets/brush.svg");
+}
+.public-home[data-theme="scrapbook"] .sb-caption p {
+  margin: 8cqi 0 0 7%;
+  font: 400 7cqi/1.3 var(--sb-script);
+}
+
+.public-home[data-theme="scrapbook"] .sb-collage {
+  position: relative;
+  pointer-events: none;
+  aspect-ratio: 2.09;
+}
+.public-home[data-theme="scrapbook"] .sb-scrap {
+  position: absolute;
+  inset: 6% 4% 1% -4%;
+  background: center / 100% 100% url("./assets/scrap.svg") no-repeat;
+  filter: drop-shadow(0 4px 3px #39261640);
+}
+.public-home[data-theme="scrapbook"] .sb-notepaper {
+  position: absolute;
+  inset: 26% 7% 20% 68%;
+  transform: rotate(11deg);
+  background: var(--sb-fibre) #f9f3de;
+  mask: radial-gradient(circle at 96% 50%, transparent 3%, #000 calc(3% + 1px))
+    right / 100% 16.66% repeat-y;
+}
+.public-home[data-theme="scrapbook"] .sb-print {
+  position: absolute;
+  background: var(--sb-fibre) #fffdf6;
+  padding: 1.65% 1.65% 5.3%;
+  box-shadow:
+    0 0.5vw 0.75vw #37270d40,
+    0 1px 2px #34230a3d;
+}
+.public-home[data-theme="scrapbook"] .sb-print img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.public-home[data-theme="scrapbook"] .sb-print::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+  background: var(--sb-fibre);
+  mix-blend-mode: multiply;
+  opacity: 0.6;
+}
+.public-home[data-theme="scrapbook"] .sb-print::before {
+  position: absolute;
+  z-index: 1;
+  content: "";
+  width: 34%;
+  aspect-ratio: 2.65;
+  left: 28%;
+  top: -5%;
+  background: var(--sb-fibre) #f5ce6cda;
+  transform: rotate(-6deg);
+  clip-path: polygon(
+    0 2%,
+    99% 0,
+    98% 10%,
+    100% 20%,
+    99% 29%,
+    100% 38%,
+    98% 44%,
+    100% 56%,
+    99% 66%,
+    100% 75%,
+    98% 87%,
+    100% 97%,
+    1% 100%,
+    2% 89%,
+    0 78%,
+    2% 69%,
+    0 60%,
+    1% 50%,
+    0 42%,
+    2% 33%,
+    0 25%,
+    1% 16%
+  );
+}
+.public-home[data-theme="scrapbook"] .sb-print-bikes {
+  width: 44.4%;
+  top: 7.7%;
+  left: 3%;
+  transform: rotate(-7deg);
+}
+.public-home[data-theme="scrapbook"] .sb-print-friends {
+  width: 42%;
+  left: 47.5%;
+  top: 20.5%;
+  transform: rotate(6.5deg);
+}
+.public-home[data-theme="scrapbook"] .sb-print-friends::before {
+  background:
+    repeating-linear-gradient(90deg, #b3652c59 0 5px, transparent 5px 11px),
+    repeating-linear-gradient(0deg, #b3652c59 0 5px, transparent 5px 11px),
+    var(--sb-fibre) #fff5d4c9;
+  top: -9%;
+  transform: rotate(6deg);
+}
+.public-home[data-theme="scrapbook"] .sb-stars {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  overflow: visible;
+}
+.public-home[data-theme="scrapbook"] .sb-stamp {
+  position: absolute;
+  width: 28.5%;
+  bottom: -0.6%;
+  right: -6%;
+  height: auto;
+  transform: rotate(-3deg);
+  filter: drop-shadow(0 2px 2px #56381511);
+}
+.public-home[data-theme="scrapbook"] .sb-events {
+  width: var(--sb-width);
+  margin: auto;
+  padding-block: clamp(18px, 1.9vw, 30px) clamp(20px, 4vw, 52px);
+}
+.public-home[data-theme="scrapbook"] .sb-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 1.6vw;
+  margin: 0 1% clamp(18px, 2vw, 32px);
+}
+.public-home[data-theme="scrapbook"] .sb-tools .ph-search {
+  flex: 1 1 280px;
+  max-width: 100%;
+}
+.public-home[data-theme="scrapbook"] .sb-tools .ph-filters {
+  flex: 0 1 auto;
+}
+.public-home[data-theme="scrapbook"] .sb-tickets {
+  display: grid;
+  gap: clamp(14px, 1.35vw, 22px);
+}
+.public-home[data-theme="scrapbook"] .sb-ticket {
+  --sb-stock: #ffe49c;
+  --sb-date-width: 24%;
+  --sb-stub-width: 21.5%;
+  --sb-notch: clamp(7px, 0.8vw, 13px);
+  --sb-perf: clamp(4px, 0.55vw, 8px);
+  min-width: 0;
+  filter: drop-shadow(0 3px 2px #40260c3b);
+}
+.public-home[data-theme="scrapbook"] .sb-ticket:nth-child(5n + 2) {
+  --sb-stock: #cae7fa;
+}
+.public-home[data-theme="scrapbook"] .sb-ticket:nth-child(5n + 3) {
+  --sb-stock: #ffced3;
+}
+.public-home[data-theme="scrapbook"] .sb-ticket:nth-child(5n + 4) {
+  --sb-stock: #d4ebc0;
+}
+.public-home[data-theme="scrapbook"] .sb-ticket:nth-child(5n + 5) {
+  --sb-stock: #e4d9ff;
+}
+.public-home[data-theme="scrapbook"] .sb-tearoff {
+  display: grid;
+  align-items: center;
+  grid-template-columns: var(--sb-date-width) minmax(0, 1fr) 16% var(
+      --sb-stub-width
+    );
+  min-height: clamp(108px, 7.95vw, 128px);
+  position: relative;
+  text-decoration: none;
+  color: var(--sb-ink);
+  background:
+    var(--sb-fibre),
+    linear-gradient(95deg, #ffffff08, #ffffff20 48%, #804e0710 100%),
+    var(--sb-stock);
+  /* Punch the ticket edges and both ends of each tear line. */
+  --sb-fold: calc(100% - var(--sb-stub-width));
+  --sb-hole: transparent var(--sb-notch), #000 calc(var(--sb-notch) + 1px);
+  mask:
+    radial-gradient(
+        circle at left,
+        transparent var(--sb-perf),
+        #000 calc(var(--sb-perf) + 1px)
+      )
+      left / 100% 33.333% repeat-y,
+    radial-gradient(
+        circle at right,
+        transparent var(--sb-perf),
+        #000 calc(var(--sb-perf) + 1px)
+      )
+      right / 100% 33.333% repeat-y,
+    radial-gradient(circle at var(--sb-date-width) 0%, var(--sb-hole)),
+    radial-gradient(circle at var(--sb-date-width) 100%, var(--sb-hole)),
+    radial-gradient(circle at var(--sb-fold) 0%, var(--sb-hole)),
+    radial-gradient(circle at var(--sb-fold) 100%, var(--sb-hole));
+  mask-composite: intersect;
+  border-radius: clamp(8px, 1vw, 14px);
+}
+.public-home[data-theme="scrapbook"] .sb-ticket:has(:focus-visible) {
+  outline: 3px solid var(--sb-ink);
+  outline-offset: 5px;
+  border-radius: 8px;
+}
+.public-home[data-theme="scrapbook"] .sb-tearoff:focus-visible {
+  outline-offset: -5px;
+}
+.public-home[data-theme="scrapbook"] .sb-day,
+.public-home[data-theme="scrapbook"] .sb-stub {
+  position: relative;
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  justify-content: center;
+}
+.public-home[data-theme="scrapbook"] .sb-day::after,
+.public-home[data-theme="scrapbook"] .sb-stub::before {
+  content: "";
+  position: absolute;
+  width: 7px;
+  top: 6px;
+  bottom: 6px;
+  background:
+    radial-gradient(circle at center 44%, #55381560 1.8px, transparent 3.4px)
+      center / 100% 15px repeat-y,
+    radial-gradient(circle at center 55%, #fff9eb 2.8px, transparent 3.5px)
+      center / 100% 15px repeat-y;
+}
+.public-home[data-theme="scrapbook"] .sb-day::after {
+  right: 0;
+}
+.public-home[data-theme="scrapbook"] .sb-stub::before {
+  left: 0;
+}
+.public-home[data-theme="scrapbook"] .sb-day {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 14px 6%;
+  text-align: center;
+  font: 400 clamp(1.125rem, 2.55vw, 2.55rem)/1.18 var(--sb-script);
+  font-variant-numeric: tabular-nums;
+  -webkit-text-stroke: 0.014em;
+  letter-spacing: -0.02em;
+}
+.public-home[data-theme="scrapbook"] .sb-day span {
+  display: block;
+  position: relative;
+  transform: rotate(-1.5deg);
+}
+.public-home[data-theme="scrapbook"] .sb-day span::before {
+  content: "";
+  position: absolute;
+  width: 21%;
+  aspect-ratio: 1.13;
+  bottom: 65%;
+  right: 96%;
+  background: center / contain no-repeat url("./assets/marks.svg");
+}
+.public-home[data-theme="scrapbook"] .sb-day span::after {
+  content: "";
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  height: 0.33em;
+  top: 102%;
+  background: currentColor;
+  mask: url("./assets/brush.svg") center / 100% 100% no-repeat;
+}
+.public-home[data-theme="scrapbook"] .sb-day small {
+  display: block;
+  font: 600 0.86rem/1.25 var(--font-sans);
+}
+.public-home[data-theme="scrapbook"] .sb-description {
+  min-width: 0;
+  padding: clamp(14px, 1.25vw, 20px) 0 clamp(14px, 1.25vw, 20px)
+    clamp(14px, 3vw, 46px);
+}
+.public-home[data-theme="scrapbook"] .sb-ticket h3 {
+  margin: 0;
+  font:
+    800 clamp(1.25rem, 2.55vw, 2.48rem)/1.26 "HSV Bitter",
+    Georgia,
+    serif;
+  letter-spacing: -0.016em;
+}
+.public-home[data-theme="scrapbook"] .sb-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 4px;
+  font-size: clamp(0.875rem, 1.36vw, 1.31rem);
+  font-weight: 500;
+  line-height: 1.45;
+  gap: 0.22em 0.75em;
+}
+.public-home[data-theme="scrapbook"] .sb-meta > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.26em;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.public-home[data-theme="scrapbook"] .sb-meta svg {
+  width: 1.05em;
+  height: 1.05em;
+  flex-shrink: 0;
+}
+.public-home[data-theme="scrapbook"] .sb-status {
+  font-size: max(0.84rem, 0.85em);
+}
+.public-home[data-theme="scrapbook"] .sb-ticket-art {
+  width: 85%;
+  justify-self: center;
+  transform: rotate(-3deg);
+}
+.public-home[data-theme="scrapbook"] .sb-stub {
+  gap: 9%;
+  padding-inline: 9%;
+}
+.public-home[data-theme="scrapbook"] .sb-barcode {
+  flex: 1;
+  max-width: 62%;
+  height: clamp(35px, 3.6vw, 56px);
+  background: repeating-linear-gradient(
+    90deg,
+    currentColor 0 3px,
+    transparent 3px 5px,
+    currentColor 5px 6px,
+    transparent 6px 8px,
+    currentColor 8px 12px,
+    transparent 12px 16px,
+    currentColor 16px 18px,
+    transparent 18px 19px,
+    currentColor 19px 21px,
+    transparent 21px 24px,
+    currentColor 24px 25px,
+    transparent 25px 29px
+  );
+}
+.public-home[data-theme="scrapbook"] .sb-arrow {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(40px, 3.5vw, 56px);
+  aspect-ratio: 1;
+  color: var(--sb-paper);
+  background: var(--sb-ink);
+  border-radius: 50%;
+}
+.public-home[data-theme="scrapbook"] .sb-arrow svg {
+  width: 68%;
+  height: 68%;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .public-home[data-theme="scrapbook"] .sb-ticket {
+    transition: transform 160ms ease-out;
+  }
+  .public-home[data-theme="scrapbook"] .sb-ticket:hover {
+    transform: translateY(-2px);
+  }
+}
+@media (max-width: 960px) {
+  .public-home[data-theme="scrapbook"] .sb-ticket {
+    --sb-stub-width: 16%;
+  }
+  .public-home[data-theme="scrapbook"] .sb-tearoff {
+    grid-template-columns: var(--sb-date-width) minmax(0, 1fr) 14% var(
+        --sb-stub-width
+      );
+  }
+  .public-home[data-theme="scrapbook"] .sb-day span::before {
+    display: none;
+  }
+  .public-home[data-theme="scrapbook"] .sb-tools .ph-filters {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 700px) {
+  .public-home[data-theme="scrapbook"] .sb-page {
+    grid-template-columns: 1fr;
+    padding-top: clamp(16px, 4vw, 26px);
+    max-width: 470px;
+  }
+  .public-home[data-theme="scrapbook"] .sb-caption {
+    padding: 0;
+    width: 74%;
+    margin-inline: auto;
+    transform: rotate(-3deg);
+  }
+  .public-home[data-theme="scrapbook"] .sb-caption h1 {
+    font-size: 16.5cqi;
+    line-height: 1.08;
+  }
+  .public-home[data-theme="scrapbook"] .sb-caption h1 span:first-child {
+    font-size: 1.08em;
+    padding-inline: 0;
+  }
+  .public-home[data-theme="scrapbook"] .sb-caption h1 span {
+    margin-inline: auto;
+  }
+  .public-home[data-theme="scrapbook"] .sb-caption p {
+    text-align: center;
+    font-size: max(1rem, 6.6cqi);
+    margin: 8cqi 0 1.5cqi;
+  }
+  .public-home[data-theme="scrapbook"] .sb-collage {
+    width: 98%;
+    margin-inline: auto;
+  }
+  .public-home[data-theme="scrapbook"] .sb-tools {
+    margin-inline: 0;
+  }
+  .public-home[data-theme="scrapbook"] .sb-ticket {
+    --sb-date-width: 30%;
+    --sb-stub-width: 15%;
+  }
+  .public-home[data-theme="scrapbook"] .sb-tearoff {
+    grid-template-columns: var(--sb-date-width) minmax(0, 1fr) var(
+        --sb-stub-width
+      );
+    grid-template-areas: "date text stub" "sketch text stub";
+    grid-template-rows: auto auto;
+    min-height: 125px;
+  }
+  .public-home[data-theme="scrapbook"] .sb-day {
+    grid-area: date;
+    align-self: end;
+    font-size: clamp(0.8125rem, 3.8vw, 1.3rem);
+    padding: 17px 4px 8px 7px;
+    overflow-wrap: anywhere;
+  }
+  .public-home[data-theme="scrapbook"] .sb-day small {
+    font-size: 0.75rem;
+  }
+  .public-home[data-theme="scrapbook"] .sb-ticket-art {
+    grid-area: sketch;
+    width: 70%;
+    max-width: 100px;
+    align-self: start;
+    margin: 4px 0 12px;
+  }
+  .public-home[data-theme="scrapbook"] .sb-day::after {
+    display: none;
+  }
+  .public-home[data-theme="scrapbook"] .sb-description {
+    grid-area: text;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 16px clamp(10px, 3vw, 24px);
+    border-left: 3px dotted #50432f5b;
+  }
+  .public-home[data-theme="scrapbook"] .sb-ticket h3 {
+    font-size: clamp(1rem, 4vw, 1.25rem);
+    line-height: 1.35;
+  }
+  .public-home[data-theme="scrapbook"] .sb-meta {
+    font-size: 0.84rem;
+    gap: 4px 8px;
+  }
+  .public-home[data-theme="scrapbook"] .sb-status {
+    font-size: 0.94em;
+  }
+  .public-home[data-theme="scrapbook"] .sb-stub {
+    grid-area: stub;
+    flex-direction: column;
+    gap: 12px;
+    padding-inline: 2px;
+  }
+  .public-home[data-theme="scrapbook"] .sb-barcode {
+    flex: none;
+    width: 52%;
+    max-width: 34px;
+    height: 50px;
+    background: repeating-linear-gradient(
+      0deg,
+      currentColor 0 2px,
+      transparent 2px 5px,
+      currentColor 5px 6px,
+      transparent 6px 8px,
+      currentColor 8px 12px,
+      transparent 12px 14px
+    );
+  }
+  .public-home[data-theme="scrapbook"] .sb-arrow {
+    width: min(74%, 40px);
+  }
+}

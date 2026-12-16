@@ -33,7 +33,7 @@ export const router = createBrowserRouter(
         </div>
       ),
       children: [
-        { index: true, element: <Home /> },
+        { index: true, handle: "public-home", element: <Home /> },
         { path: "admin/login", handle: "admin-auth", element: <Login /> },
         {
           path: "auth/accept",

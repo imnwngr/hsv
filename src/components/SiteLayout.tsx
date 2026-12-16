@@ -45,6 +45,12 @@ export function SiteLayout() {
       previous.current = location.pathname;
     }
   }, [location.pathname, location.hash]);
+  if (matches.some(({ handle }) => handle === "public-home"))
+    return (
+      <Suspense fallback={<Loading />}>
+        <Outlet context={main} />
+      </Suspense>
+    );
   if (projector)
     return (
       <div className="site">

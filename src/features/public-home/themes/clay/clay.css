@@ -24,6 +24,8 @@
 }
 
 .public-home[data-theme="clay"] {
+  /* Keep the OFL notice alongside both font subsets in production builds. */
+  --clay-nunito-license: url("./fonts/OFL-Nunito.txt?no-inline");
   --font-sans: "Nunito Clay", "K2D", "Segoe UI", sans-serif;
   --clay-title: #08090e;
   --clay-fact: #252530;

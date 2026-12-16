@@ -74,7 +74,7 @@ for (const width of [320, 360, 390, 430, 768, 1024, 1280, 1440, 1920]) {
         );
     });
     for (const [path, name, heading] of [
-      ["", "home", "Cùng nhau"],
+      ["", "home", "Lịch hoạt động sinh viên"],
       ["design-fixture", "detail", "Khi những trang sách"],
       ["admin/", "dashboard", "Quản lý sự kiện"],
       ["admin/edit/design-fixture", "editor", "Chỉnh sửa sự kiện"],

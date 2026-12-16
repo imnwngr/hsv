@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 244 160" fill="none" stroke="#a8312b" stroke-linecap="round" stroke-linejoin="round">
+  <defs><path id="arc" d="M30 83a49 49 0 0 1 98 0"/></defs>
+  <circle cx="79" cy="80" r="77" fill="#fff7ea" stroke="none"/>
+  <circle cx="79" cy="80" r="72" stroke-width="2.7" stroke-dasharray="72 1 8 1 21 2 16 1 45 1"/>
+  <circle cx="79" cy="80" r="66" stroke-width="1.5" stroke-dasharray="28 1 49 2 8 2 114 3"/>
+  <text font-family="Arial, sans-serif" font-weight="bold" font-size="19" stroke="none" fill="#a8312b" letter-spacing="1.5"><textPath href="#arc" startOffset="50%" text-anchor="middle">CẦN THƠ</textPath></text>
+  <path stroke-width="1.3" d="M20 96 78 56l60 40M29 97l49-38 49 39M39 97l39-35 38 35M51 96l27-30 29 32M61 97l18-30 19 30M67 96l11-25 13 25"/>
+  <path stroke-width="3" d="M71 113l7-62h2l7 62M22 97h114M22 100h113"/>
+  <path stroke-width="1.6" d="M35 110q9-4 22-1m5 0h3m27 2q19-2 28 1M39 116q11-3 31 0t37 1l6-1m-66 6q10-1 18 1m6 1q22 2 31-2m-43 8 30-1M165 63q10-10 26-6t44-8M142 77c39-3 32-15 61-6q17 4 35-9M144 91c36-3 35-16 63-6 13 4 22-2 32-8M159 106c13-4 27-16 48-7q13 6 34-8"/>
+</svg>

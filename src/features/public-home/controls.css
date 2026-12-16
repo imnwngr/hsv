@@ -1,0 +1,336 @@
+.public-home {
+  .ph-search {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.65em;
+    min-width: 0;
+    padding-inline: 1em 0.35em;
+    min-height: var(--ph-control);
+    border: 1px solid var(--ph-line);
+    border-radius: var(--ph-radius);
+    background: var(--ph-chip);
+    font-size: max(1rem, var(--ph-control-text));
+    color: var(--ph-muted);
+  }
+  .ph-search > svg {
+    flex: none;
+    width: 1.35em;
+    height: 1.35em;
+  }
+  .ph-search input {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0;
+    font-weight: 500;
+    color: var(--ph-ink);
+    background: transparent;
+    border: none;
+  }
+  .ph-search input::-webkit-search-cancel-button {
+    appearance: none;
+  }
+  .ph-search:focus-within {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .ph-search input:focus-visible {
+    outline: none;
+  }
+  .ph-search .ph-icon:focus-visible {
+    outline-offset: -2px;
+  }
+  .ph-submit {
+    flex: none;
+    border-radius: 99rem;
+    min-height: 44px;
+    padding: 0;
+    width: clamp(3.25rem, 5.15vw, 5rem);
+    height: clamp(2.75rem, 4.25vw, 4rem);
+  }
+  .ph-submit svg {
+    width: 1.35em;
+    height: 1.35em;
+  }
+  &[data-theme="scrapbook"] .ph-search {
+    border-radius: 1.15rem;
+  }
+  &[data-theme="clay"] .ph-search {
+    min-height: clamp(3.375rem, 4.95vw, 4.75rem);
+    font-size: clamp(1rem, 1.7vw, 1.625rem);
+    background: var(--ph-surface);
+    padding-inline: 1.12em 0.45em;
+    box-shadow:
+      0 6px 22px rgb(29 31 57 / 14%),
+      0 2px 5px rgb(20 19 49 / 5%);
+  }
+  &[data-theme="clay"] .ph-search input {
+    font-weight: 650;
+  }
+  &[data-theme="clay"] .ph-submit {
+    font-size: inherit;
+  }
+
+  .ph-filters,
+  .ph-status-filters,
+  .ph-date-filters,
+  .ph-active-filters,
+  .ph-live-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+    gap: var(--ph-gap);
+  }
+  .ph-filters {
+    justify-content: flex-end;
+    font-size: var(--ph-control-text);
+    gap: var(--ph-gap) calc(var(--ph-gap) * 1.4);
+  }
+  .ph-active-filters {
+    flex-basis: 100%;
+    justify-content: inherit;
+  }
+  .ph-filters :is(button, select) {
+    color: var(--ph-ink);
+    font-size: inherit;
+    font-weight: 600;
+    line-height: 1.2;
+    min-height: var(--ph-control);
+    background: var(--ph-chip);
+    border: 1px solid var(--ph-line);
+    padding: 0.4em clamp(0.68rem, 1.35vw, 1.45rem);
+    border-radius: var(--ph-radius);
+    overflow-wrap: anywhere;
+  }
+  .ph-filters button:enabled:hover,
+  .ph-filters select:hover {
+    background: var(--ph-active);
+    border-color: var(--ph-brand);
+    color: var(--ph-brand);
+  }
+  .ph-filters button[aria-pressed="true"] {
+    font-weight: 700;
+    background: var(--ph-brand);
+    border-color: var(--ph-brand);
+    color: #fff;
+  }
+  .ph-filters button[aria-pressed="true"]:hover {
+    background: var(--brand-hover);
+  }
+  .ph-date-filters {
+    padding-inline-start: calc(var(--ph-gap) * 1.4);
+    border-inline-start: 1px solid var(--ph-line);
+  }
+  .ph-date-filters label {
+    position: relative;
+    font-size: inherit;
+    max-width: 100%;
+  }
+  .ph-date-filters select {
+    appearance: none;
+    padding-inline-end: 2.15em;
+    cursor: pointer;
+  }
+  .ph-date-filters option {
+    background: #fff;
+    color: var(--ph-ink);
+  }
+  .ph-date-filters svg {
+    position: absolute;
+    right: 0.68em;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 1em;
+    height: 1em;
+    pointer-events: none;
+    color: var(--ph-ink);
+  }
+  .ph-filters .ph-reset {
+    border-color: transparent;
+    padding-inline: 0.7rem;
+    background: transparent;
+    color: var(--ph-brand);
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
+  }
+  .ph-active-filters button {
+    min-height: 44px;
+    font-size: max(0.9rem, 0.85em);
+    padding-inline: 0.85em;
+  }
+  &[data-theme="clay"] .ph-date-filters {
+    padding-inline-start: 0;
+    border: none;
+  }
+  &[data-theme="clay"] .ph-status-filters button {
+    padding-inline: clamp(1rem, 2vw, 2rem);
+  }
+  .ph-feedback,
+  .ph-loading {
+    text-align: center;
+    padding: clamp(1.5rem, 3vw, 3.5rem) 1rem;
+    color: var(--ph-muted);
+    border: 1px solid var(--ph-line);
+    border-radius: min(var(--ph-radius), 1.5rem);
+    background: var(--ph-chip);
+  }
+  .ph-feedback > svg {
+    margin-inline: auto;
+    color: var(--ph-brand);
+  }
+  .ph-feedback h2 {
+    font-size: clamp(1.375rem, 3vw, 1.875rem);
+    font-weight: 700;
+    color: var(--ph-ink);
+    margin-block: 0.75rem 0.25rem;
+  }
+  .ph-feedback p {
+    margin: 0.5rem auto 1rem;
+    max-width: 42ch;
+  }
+  .ph-feedback button,
+  .ph-load-more {
+    border-radius: var(--ph-radius);
+    font-size: max(1rem, 0.92em);
+  }
+  .ph-load-more {
+    display: flex;
+    margin: 1.75rem auto 0;
+  }
+  .ph-loading {
+    border: 0;
+    background: none;
+    padding: 0;
+  }
+  .ph-loading > div {
+    margin-block-start: 1rem;
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 1rem;
+  }
+  .ph-loading > div span {
+    min-height: clamp(7rem, 13vw, 12rem);
+    background: color-mix(in srgb, var(--ph-brand) 8%, var(--ph-surface));
+    border-radius: 1.25rem;
+  }
+  &[data-theme="calendar"] .ph-loading > div span:first-child {
+    grid-row: span 2;
+  }
+  &[data-theme="scrapbook"] .ph-loading > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  &[data-theme="scrapbook"] .ph-loading > div span {
+    min-height: clamp(6rem, 8vw, 8rem);
+    background: #ebdec7;
+    border-radius: 0.5rem;
+  }
+  &[data-theme="clay"] .ph-loading > div {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  &[data-theme="clay"] .ph-loading > div span {
+    aspect-ratio: 1.18;
+    background: #eee8ff;
+  }
+  &[data-theme="clay"] .ph-loading > div span:nth-child(2) {
+    background: #e4faec;
+  }
+  &[data-theme="clay"] .ph-loading > div span:nth-child(3) {
+    background: #ffe9e0;
+  }
+
+  @media (max-width: 1060px) {
+    .ph-filters {
+      justify-content: space-between;
+    }
+    .ph-active-filters {
+      justify-content: flex-start;
+    }
+    .ph-date-filters {
+      padding-inline-start: 0;
+      border: 0;
+    }
+    .ph-date-filters select {
+      font-size: 1rem;
+    }
+    &[data-theme="clay"] .ph-loading > div {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 740px) {
+    .ph-filters,
+    .ph-active-filters {
+      justify-content: center;
+    }
+    .ph-status-filters,
+    .ph-date-filters {
+      width: 100%;
+    }
+    .ph-status-filters button,
+    .ph-date-filters label {
+      flex: 1 1 auto;
+    }
+    .ph-date-filters select {
+      width: 100%;
+    }
+    .ph-live-filters {
+      width: 100%;
+    }
+    .ph-live-filters button {
+      flex: 1 1 auto;
+    }
+    .ph-loading > div,
+    &[data-theme="clay"] .ph-loading > div {
+      grid-template-columns: 1fr;
+    }
+    &[data-theme="calendar"] .ph-loading > div span:first-child {
+      min-height: 13rem;
+    }
+  }
+  @media (max-width: 600px) {
+    .ph-status-filters {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+    .ph-date-filters {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+    .ph-filters :is(button, select),
+    &[data-theme="clay"] .ph-status-filters button {
+      padding-inline-start: 0.45rem;
+    }
+    .ph-filters button,
+    &[data-theme="clay"] .ph-status-filters button {
+      padding-inline-end: 0.45rem;
+    }
+    .ph-status-filters button {
+      height: 100%;
+    }
+    .ph-filters .ph-date-filters select {
+      padding-inline-end: 1.5em;
+    }
+    .ph-date-filters svg {
+      right: 0.45em;
+    }
+    .ph-search {
+      gap: 0.4rem;
+    }
+    .ph-search input {
+      min-width: 0;
+    }
+  }
+  @media (max-width: 350px) {
+    .ph-live-filters {
+      gap: 0.25rem;
+    }
+    .ph-filters .ph-live-filters button {
+      font-size: 0.84rem;
+      padding-inline: 0.2rem;
+    }
+    .ph-date-filters {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+  }
+}

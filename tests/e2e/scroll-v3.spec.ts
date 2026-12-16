@@ -113,7 +113,9 @@ test("invitation warmup is optional and skips other routes", async ({
       requests++;
   });
   await page.goto("/hsv/");
-  await expect(page.locator(".editorial-hero")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Lịch hoạt động sinh viên" }),
+  ).toBeVisible();
   await page.goto("/hsv/?__spa=%2Fhsv%2Fadmin%2Flogin");
   await expect(
     page.getByRole("button", { name: "Đăng nhập", exact: true }),

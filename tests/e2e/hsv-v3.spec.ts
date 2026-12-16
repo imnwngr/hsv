@@ -149,11 +149,12 @@ for (const width of [320, 390, 430, 768, 1024, 1440, 1920])
     await designBackend(page, { admin: true, event: celebration });
     await page.goto("/hsv/");
     await expect(
-      page.getByRole("heading", { name: /Cùng nhau/ }),
+      page.getByRole("heading", { name: /Lịch hoạt động sinh viên/ }),
     ).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const fits = await page
-      .locator(".congratulation-mark strong")
+      .locator("article[data-event-id]")
+      .getByText("Thiệp chúc", { exact: true })
       .evaluate((element) => {
         const text = document.createRange();
         text.selectNodeContents(element);
@@ -231,8 +232,10 @@ for (const primary of ["#174b78", "#173f36", "#873c42"])
     await page
       .getByRole("link", { name: "Tất cả sự kiện", exact: true })
       .click();
-    await expect(page.locator(".editorial-hero")).toBeVisible();
-    await expect(page.locator(".site")).toHaveCSS("--event-primary", "");
+    await expect(
+      page.getByRole("heading", { name: "Lịch hoạt động sinh viên" }),
+    ).toBeVisible();
+    await expect(page.locator(".public-home")).toHaveCSS("--event-primary", "");
   });
 test("v3 add Editor dialog handles default, loading, partial error, retry and pending success (mock API, no email)", async ({
   page,

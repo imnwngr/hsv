@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://imnwngr.github.io/hsv/">Mở ứng dụng</a> ·
   <a href="https://imnwngr.github.io/hsv/admin/">Trang quản trị</a> ·
-  <a href="https://github.com/imnwngr/hsv/releases/tag/v4.0.0">Phiên bản 4.0.0</a> ·
+  <a href="https://github.com/imnwngr/hsv/releases/tag/v4.2">Phiên bản 4.2</a> ·
   <a href="docs/OPERATIONS.md">Vận hành</a>
 </p>
 
@@ -25,7 +25,11 @@
   <img src="docs/assets/cover.svg" width="1200" alt="Thiệp mời và thiệp chúc với chất liệu giấy và màu riêng của sự kiện.">
 </picture>
 
-Ứng dụng dành cho Hội Sinh viên Trường Đại học Kỹ thuật – Công nghệ Cần Thơ. Ban tổ chức quản lý nội dung, khách mời và kết quả điểm danh; người nhận mở thiệp bằng liên kết riêng, không cần tài khoản sinh viên.
+## Điểm mới trong 4.2
+
+Trang chủ có ba giao diện dùng chung dữ liệu sự kiện. **Lịch hoạt động** mặc định hiển thị theo tuần. Chọn **Sổ lưu bút** để xem các thẻ ảnh hoặc **Không gian 3D** để xem minh họa nổi. Đổi giao diện vẫn giữ tìm kiếm và bộ lọc.
+
+Trong quản trị, chọn dạng lưới để xem ảnh bìa, dạng danh sách để rà nhiều sự kiện hoặc danh sách kèm chi tiết để xem từng sự kiện. Bố cục và chế độ sáng/tối được nhớ theo tài khoản trên trình duyệt.
 
 ## Thiệp và sự kiện
 
@@ -39,40 +43,26 @@
 
 Liên kết thiệp dùng `/hsv/thiep-moi/:eventCode/:guestAlias` hoặc `/hsv/thiep-chuc/:eventCode/:guestAlias`. Resolver kiểm tra loại thiệp, primary alias và trạng thái công khai trước khi trả nội dung.
 
-Trong trang quản trị, công tắc công khai lưu ngay và khôi phục trạng thái nếu lỗi. Editor có sáu mục điều hướng bám theo khi cuộn; nội dung và cấu hình vẫn lưu bằng nút **Lưu**, kèm cảnh báo khi rời trang với thay đổi chưa lưu.
+Khi nhân bản, sự kiện mới ở trạng thái chưa công khai, giữ nội dung và thiệp nhưng không sao chép lượt điểm danh.
 
-Nhân bản giữ nội dung, khách mời, snapshot và media, tạo sự kiện mới ở trạng thái chưa công khai, không sao chép lượt điểm danh. Mã tự tăng theo `su-kien-copy`, `su-kien-copy-2`; nhân bản từ `su-kien-copy` tạo `su-kien-copy-copy`. Danh sách xếp theo thời gian bắt đầu, bản sao cùng giờ nằm ngay trên nguồn. Tìm kiếm không dấu và bộ lọc được giữ trong URL.
+## Điểm danh 2.0
 
-## Điểm danh trong thiệp nhóm
+Trong màn hình sửa sự kiện, chọn phương thức cho **Thiệp mời nhóm đã công khai**. Sinh viên dùng cùng trình duyệt trong suốt sự kiện để giữ khóa hồ sơ.
 
-Điểm danh chỉ hoạt động với sự kiện **Thiệp mời đã công khai**, đã bật tính năng, thiệp thuộc đối tượng nhóm và đang trong đợt mở theo giờ máy chủ. Thiệp cá nhân và Thiệp chúc không được ghi nhận; backend kiểm tra các điều kiện này.
-
-| Cấu hình mới | Mặc định | Có thể chỉnh |
-| --- | --- | --- |
-| Bật điểm danh | Tắt | Bật sau khi xác nhận ghim và lịch hợp lệ |
-| Bán kính | 50 m | 10 đến 1.000 m |
-| Hai đợt | 10 phút mỗi đợt | Thời lượng chung từ 1 đến 60 phút, giờ mở riêng từng đợt |
-| Thay QR | Mỗi 5 giây | 3 đến 60 giây |
-| Múi giờ | Việt Nam, UTC+7 | Ngày lấy theo sự kiện, nhập giờ trong editor |
-
-Với sự kiện 08:00–10:00, mặc định đợt 1 là **08:55–09:05**, đợt 2 là **09:50–10:00**. Hai đợt phải theo thứ tự, không chồng nhau và nằm trong thời gian sự kiện. Cấu hình đã lưu được giữ; dữ liệu cũ thiếu trường thời lượng tiếp tục dùng 15 phút mỗi đợt.
-
-Ban tổ chức chọn ghim trên bản đồ hoặc nhập Plus Code Google Maps, kiểm tra bán kính rồi xác nhận. Tọa độ điểm danh lưu riêng với địa điểm hiển thị trên thiệp. Trang trình chiếu riêng tự cập nhật QR theo máy chủ, không tiếp tục hiện mã hết hạn khi mất kết nối.
-
-Sinh viên nhập họ tên/MSSV, lấy vị trí mới rồi quét QR trong popup. Website chỉ xin quyền sau thao tác bắt đầu. Kết quả hiển thị thời điểm máy chủ ghi nhận; người dùng có thể sửa họ tên/MSSV nhiều lần trên cùng bản ghi, giữ nguyên các lượt đã hoàn thành. Quản trị xem kết quả, lịch sử sửa và xuất CSV để nhập Google Sheets hoặc Excel.
-
-Liên kết điểm danh gắn với hồ sơ trình duyệt và khóa xác thực. Đây không phải xác minh duy nhất điện thoại hay danh tính: website không thể chặn chắc chắn mọi chế độ ẩn danh, GPS có thể sai hoặc bị giả, và xóa dữ liệu trình duyệt có thể làm mất khả năng điểm danh đợt sau. Xem [quy tắc thời gian, vị trí và giới hạn](docs/OPERATIONS.md#diem-danh).
-
-## Tài khoản và quyền
-
-| Vai trò | Quyền |
+| Lựa chọn | Cách hoàn thành |
 | --- | --- |
-| Admin | Quản lý nội dung và tài khoản; thêm Admin/Editor, nâng Editor thành Admin, hạ hoặc thu hồi Admin khác. |
-| Editor | Quản lý sự kiện, thiệp, danh bạ và điểm danh; chỉ đọc danh sách vai trò, không đổi quyền hoặc tự thu hồi. |
+| Tắt cả hai | Không tiếp nhận lượt mới. |
+| Staff Verified | Sinh viên đưa QR cá nhân cho nhân sự đối chiếu và bấm xác nhận tại cổng. |
+| Self Check-in | Sinh viên lấy vị trí và quét QR động của Ban Tổ chức ở hai đợt. |
+| Bật cả hai | Qua cổng trước, sau đó tự điểm danh đủ hai đợt. |
 
-Hệ thống giữ ít nhất một Admin hoạt động, kể cả khi nhiều người thay quyền đồng thời. Quyền được kiểm tra ở Edge Function và database, không chỉ qua việc ẩn nút.
+MSSV bị khóa sau lần ghi chính thức đầu tiên. Sinh viên có thể sửa họ tên. Nếu sai MSSV, liên hệ Ban Tổ chức để được điều chỉnh có lưu lịch sử.
 
-Khi thêm tài khoản, Admin chọn vai trò và nhập email. Tài khoản có sẵn được cấp quyền trực tiếp; email mới nhận lời mời khi máy chủ đã bật gửi email. Luồng khôi phục giữ vai trò đã chọn và không tự gửi lại lời mời sau lỗi mạng.
+| Vai trò | Công việc |
+| --- | --- |
+| Admin | Quản lý tài khoản, nội dung, kết quả và xác nhận tại cổng. |
+| Editor | Quản lý sự kiện, thiệp, cấu hình, trình chiếu QR Self và kết quả. Không xác nhận tại cổng. |
+| Staff | Quét và xác nhận QR cá nhân tại mọi sự kiện bật Staff Verified trong giờ mở cổng. Không chỉnh sửa sự kiện. |
 
 ## Chạy local
 
@@ -114,40 +104,11 @@ npm run build
 
 `npm run test:e2e` chạy bộ browser đầy đủ với backend mock. `npm run test:e2e:visual` chạy cùng bộ test và bật thêm ảnh ma trận giao diện. Log, screenshot và trace nằm trong các thư mục ignored như `.local/`, `test-results/` và `playwright-report/`.
 
-[CI gần nhất của phần chức năng 4.0.0](https://github.com/imnwngr/hsv/actions/runs/45146853915) đạt 190 unit/SQL/Edge, 45 browser trong lượt chạy tập trung, cùng kiểm thử native Auth/Edge/PostgreSQL/SMTP trên môi trường riêng; 9 ca browser được bỏ qua để không lặp ma trận. Typecheck, lint, build và deploy đều thành công. Lượt tập trung không thay thế một lần chạy toàn bộ browser suite. Phạm vi và giới hạn có trong [release notes](docs/releases/v4.0.0.md).
-
-## Source và triển khai
-
-```text
-src/
-  components/        Thành phần giao diện dùng chung
-  features/          Sự kiện, khách mời, Auth và điểm danh
-  pages/             Trang công khai và quản trị
-  styles/            Bố cục, vật liệu, màu và chuyển động
-supabase/
-  functions/         Edge Functions
-  migrations/        Bản ghi SQL theo lịch sử triển khai
-  releases/          Snapshot, SQL nâng cấp và manifest trạng thái
-tests/               Unit, SQL, Edge và Playwright
-scripts/             Kiểm tra backend, sandbox và concurrency
-docs/                Vận hành, assets và release notes
-```
-
-Frontend dùng React 19, TypeScript, Vite 8, TanStack Query và Tiptap. Supabase cung cấp PostgreSQL, Auth, Storage và Edge Functions. Các trang quản trị, bản đồ và scanner được tải khi cần; font K2D tự host có tiếng Việt.
-
-GitHub Pages phục vụ ứng dụng tại **https://imnwngr.github.io/hsv/**. Workflow deploy từ `main` sau các bước kiểm tra và kiểm tra capability backend; biến gate hiện có vẫn mang tên `HSV_V3_PRODUCTION_READY`.
-
-**Pull source hoặc tạo release không tự cập nhật database.** SQL điểm danh, thời lượng, nhân bản và quản lý Admin/Editor đã áp dụng trên backend hiện tại. Đối chiếu [manifest và snapshot SQL](supabase/releases/README.md) trước mọi lần nâng cấp; không chạy lại toàn bộ thư mục migrations. Snapshot trong Git lưu định nghĩa/cấu hình, không chứa bản sao dữ liệu người dùng hay secrets.
-
-Edge `manage-editors` đã triển khai ở v8. Edge `attendance-location` để mở rộng link Maps rút gọn chưa triển khai; Plus Code, tọa độ tường minh và chọn ghim thủ công có luồng riêng. Bucket lịch sử và các RPC capability giữ nguyên tên để tương thích.
+Playwright dùng dữ liệu mô phỏng. Kiểm tra camera, GPS và quyền thiết bị riêng trước khi vận hành tại cổng.
 
 ## Tài liệu
 
-| Nội dung | Đường dẫn |
-| --- | --- |
-| Thay đổi và kiểm chứng phiên bản 4.0.0 | [Release notes 4.0.0](docs/releases/v4.0.0.md) |
-| Auth, database, điểm danh và quy trình triển khai | [Hướng dẫn vận hành](docs/OPERATIONS.md) |
-| Snapshot trước/sau và trạng thái từng migration | [Phiên bản SQL](supabase/releases/README.md) |
-| Nhận diện, bố cục, tương tác và accessibility | [Hệ thiết kế](DESIGN.md) |
-| Nguồn logo, font và dữ liệu kiểm thử | [Nguồn assets](docs/ASSETS.md) |
-| Mốc lịch sử trước điểm danh và quản lý Admin | [Release notes 3.0.0](docs/releases/v3.0.0.md) |
+- [Vận hành, tài khoản và triển khai Pages](docs/OPERATIONS.md)
+- [Phiên bản SQL và phục hồi](supabase/releases/README.md)
+- [Hệ thiết kế](DESIGN.md) và [nguồn tài nguyên](docs/ASSETS.md)
+- [Tất cả bản phát hành](https://github.com/imnwngr/hsv/releases) · [4.1](https://github.com/imnwngr/hsv/releases/tag/v4.1) · [4.0.0](https://github.com/imnwngr/hsv/releases/tag/v4.0.0) · [3.0.0](https://github.com/imnwngr/hsv/releases/tag/v3.0.0)

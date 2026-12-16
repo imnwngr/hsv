@@ -14,6 +14,14 @@ Nguồn: [Google Fonts K2D](https://fonts.google.com/specimen/K2D) và [google/f
 
 Ứng dụng tự host font. Chỉ preload hai subset weight 500; các weight khác tải theo nhu cầu với `font-display: swap`. README dùng typography của GitHub; hình bìa dùng font hệ thống, không tải thêm font bên ngoài.
 
+## Phông chữ trang chủ
+
+Giữ giấy phép cùng các bản font tự host khi đóng gói hoặc phân phối lại.
+
+- Không gian 3D dùng [Nunito](../src/features/public-home/themes/clay/fonts/OFL-Nunito.txt).
+- Sổ lưu bút dùng [Bitter](../src/features/public-home/themes/scrapbook/assets/bitter-licensed.txt) và [Sriracha](../src/features/public-home/themes/scrapbook/assets/sriracha-licensed.txt).
+- Ảnh xem trước và minh họa nằm trong [public-home/assets](../src/features/public-home/assets/). Một số minh họa riêng nằm trong thư mục của từng giao diện.
+
 ## Hình bìa README
 
 [cover.svg](assets/cover.svg) và [cover-mobile.svg](assets/cover-mobile.svg) là minh họa vector cho hai loại thiệp và bảng màu hiện có. Chúng không phải screenshot hay dữ liệu của sự kiện thật. SVG không chứa script, font hoặc ảnh tải từ bên thứ ba; logo chính thức được tham chiếu riêng từ assets đã có. Hình bìa đặt trong `docs/`, không được Vite copy vào build ứng dụng.

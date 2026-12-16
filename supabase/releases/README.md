@@ -1,12 +1,22 @@
 # Phiên bản SQL HSV
 
-Mỗi lần nâng cấp có một snapshot trước thay đổi và một bộ SQL riêng. `hsv4` là tên đợt phát hành/nhánh; không tự đổi version package frontend 3.0.0.
+Chọn bộ SQL theo trạng thái database đã kiểm tra. Tag ứng dụng và số phiên bản npm không quyết định migration cần chạy.
 
 | Thư mục | Nội dung | Cách dùng |
 |---|---|---|
 | [hsv3-before-hsv4](hsv3-before-hsv4/) | Định nghĩa lấy từ backend trước nâng cấp ngày 23/11/2026 | Đối chiếu và phục hồi schema ứng dụng vào môi trường trống tương thích |
 | [hsv4](hsv4/) | Ba bước nâng cấp, preflight/postflight và manifest | Chỉ chạy bước còn thiếu theo thứ tự trong manifest |
 | [role-management](role-management/) | Snapshot quyền trước nâng cấp và SQL quản lý Admin/Editor | Xem `manifest.json` để biết trạng thái áp dụng SQL/Edge/Pages; không chạy lại migration |
+| [attendance-v2](attendance-v2/) | Quyền Staff, mô hình điểm danh, QR cá nhân, kết quả và audit | Đối chiếu [manifest](attendance-v2/manifest.json), ledger và capability trước khi áp dụng. |
+
+## Attendance 2.0
+
+[Ghi chú v4.1](https://github.com/imnwngr/hsv/releases/tag/v4.1) ghi nhận backend đã triển khai. Manifest Attendance 2.0 trong bản 4.2 vẫn ghi `pending` với version chưa điền. Không dùng riêng trạng thái này để quyết định chạy lại SQL. Bản 4.2 không thêm migration so với 4.1.
+
+1. Kiểm tra đúng project và quyền truy cập. Đối chiếu [HSV4](hsv4/manifest.json) và [role-management](role-management/manifest.json) với ledger. Lưu bản sao dữ liệu và metadata theo quy trình bên dưới.
+2. Đọc [preflight](attendance-v2/00-preflight.sql) rồi đối chiếu với trạng thái thực tế. Khi có dấu hiệu áp dụng một phần, kiểm tra từng định nghĩa, quyền và hash trước khi tiếp tục.
+3. Với môi trường còn thiếu bước đã được phê duyệt, tuân theo thứ tự `01-roles.sql` → `02-core.sql` → `03-staff.sql` → `04-admin.sql`. Không áp dụng lại bước đã có.
+4. Kiểm tra [postflight](attendance-v2/05-postflight.sql), đối chiếu Edge `manage-editors`, quyền ba vai trò, hồ sơ và liên kết trình duyệt cũ. Lệnh `npm run check:backend` chỉ kiểm tra project production được ghim trong script. Với sandbox, đối chiếu capability của chính môi trường đó.
 
 Trạng thái áp dụng và mã migration thực tế nằm trong [manifest hsv4](hsv4/manifest.json). Không suy ra trạng thái database từ tên branch, việc pull hoặc sự tồn tại của file SQL. Không chạy cả thư mục `supabase/migrations`: lịch sử cũ có tên file khác version trên server và một số schema đã được thiết lập trước migration ledger hiện tại.
 
@@ -29,5 +39,3 @@ Nếu một bước lỗi, transaction của bước đó rollback; đọc lại
 ## HSV4
 
 Thứ tự: `01-attendance.sql` → `02-attendance-duration.sql` → `03-duplicate-event.sql`. Backend kiểm tra ngày 23/11/2026 chưa có cả nền điểm danh, nên cần đủ ba bước. Sự kiện cũ giữ `attendance_config = NULL` (tắt), không tự chọn thiệp mặc định và không nhân bản dữ liệu.
-
-Đợt này chỉ nâng cấp SQL và push nhánh `hsv4`; không deploy Pages hoặc Edge. `attendance-location` chưa triển khai, nên mở rộng link Maps rút gọn trên server vẫn chưa sẵn sàng; Plus Code, link tọa độ tường minh và chọn ghim thủ công vẫn có luồng riêng. Mật khẩu 6 ký tự là giới hạn frontend; policy Supabase Auth không được thay đổi trong đợt SQL này.
